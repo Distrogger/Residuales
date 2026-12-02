@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard de Control de Residuales - Calidad</title>
-    <!-- Librerías externas vía CDN -->
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
@@ -24,7 +23,6 @@
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
         body { background-color: var(--bg-body); color: var(--text-main); padding: 20px; }
 
-        /* Header */
         .header {
             background: linear-gradient(135deg, var(--primary), var(--secondary));
             color: white;
@@ -35,11 +33,11 @@
             justify-content: space-between;
             align-items: center;
             gap: 15px;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
-        .header h1 { font-size: 1.5rem; font-weight: 700; }
-        .header p { font-size: 0.9rem; opacity: 0.9; margin-top: 4px; }
+        .header h1 { font-size: 1.45rem; font-weight: 700; }
+        .header p { font-size: 0.88rem; opacity: 0.9; margin-top: 4px; }
 
         .file-upload-box {
             display: flex;
@@ -49,27 +47,62 @@
             padding: 8px 14px;
             border-radius: 8px;
         }
-        .file-upload-box input[type="file"] { font-size: 0.85rem; color: white; }
+        .file-upload-box input[type="file"] { font-size: 0.82rem; color: white; }
+
+        /* Barra de Chips de Selección Cruzada */
+        .chips-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            min-height: 36px;
+            margin-bottom: 14px;
+            padding: 6px 12px;
+            background: #e0f2fe;
+            border: 1px solid #bae6fd;
+            border-radius: 8px;
+        }
+        .chips-bar.empty {
+            background: var(--bg-card);
+            border-color: var(--border);
+        }
+        .chips-label { font-size: 0.8rem; font-weight: 600; color: var(--primary); }
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--primary);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 16px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .chip.alert-chip { background: var(--danger); }
+        .chip:hover { opacity: 0.9; }
+        .chip span.close-x { font-weight: 800; margin-left: 2px; }
 
         /* Panel de Filtros */
         .filters-panel {
             background: var(--bg-card);
-            padding: 18px;
+            padding: 16px;
             border-radius: 12px;
             border: 1px solid var(--border);
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-            gap: 14px;
-            margin-bottom: 20px;
+            grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.05);
         }
-        .filter-group { display: flex; flex-direction: column; gap: 5px; }
-        .filter-group label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+        .filter-group { display: flex; flex-direction: column; gap: 4px; }
+        .filter-group label { font-size: 0.74rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
         .filter-group select, .filter-group input {
-            padding: 8px 10px;
+            padding: 7px 9px;
             border: 1px solid var(--border);
             border-radius: 6px;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             background: #f8fafc;
             color: var(--text-main);
         }
@@ -82,7 +115,7 @@
             font-weight: 600;
             cursor: pointer;
             align-self: flex-end;
-            height: 37px;
+            height: 35px;
             transition: background 0.2s;
         }
         .btn-reset:hover { background: var(--secondary); }
@@ -92,20 +125,19 @@
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
             gap: 16px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
         .kpi-card {
             background: var(--bg-card);
-            padding: 18px;
+            padding: 16px 18px;
             border-radius: 12px;
             border-left: 5px solid var(--primary);
             box-shadow: 0 1px 3px rgba(0,0,0,0.05);
         }
         .kpi-card.warn { border-left-color: var(--accent); }
-        .kpi-card.danger { border-left-color: var(--danger); }
         .kpi-card.success { border-left-color: var(--success); }
-        .kpi-title { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
-        .kpi-value { font-size: 1.75rem; font-weight: 700; margin: 6px 0; color: var(--text-main); }
+        .kpi-title { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
+        .kpi-value { font-size: 1.7rem; font-weight: 700; margin: 5px 0; color: var(--text-main); }
         .kpi-sub { font-size: 0.8rem; color: var(--text-muted); }
 
         /* Grid de Gráficos */
@@ -124,41 +156,83 @@
         }
         .col-12 { grid-column: span 12; }
         .col-6 { grid-column: span 6; }
-        .col-4 { grid-column: span 4; }
-        @media (max-width: 1024px) { .col-6, .col-4 { grid-column: span 12; } }
+        @media (max-width: 1024px) { .col-6 { grid-column: span 12; } }
 
         .chart-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
+            gap: 10px;
         }
-        .chart-header h3 { font-size: 1rem; font-weight: 600; color: var(--primary); }
-        .chart-container { position: relative; height: 300px; width: 100%; }
-        .chart-container.tall { height: 340px; }
+        .chart-header h3 { font-size: 0.98rem; font-weight: 600; color: var(--primary); }
+        .chart-hint { font-size: 0.75rem; color: var(--text-muted); }
+        .chart-container { position: relative; height: 300px; width: 100%; cursor: pointer; }
+        .chart-container.tall { height: 330px; }
 
-        /* Tabla de alertas / registros */
+        /* Tabla Completa y Paginación */
         .table-card {
             background: var(--bg-card);
             padding: 18px;
             border-radius: 12px;
             border: 1px solid var(--border);
-            overflow-x: auto;
         }
-        .table-card h3 { font-size: 1rem; color: var(--primary); margin-bottom: 12px; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
-        th { background: #f8fafc; font-weight: 600; color: var(--text-muted); }
+        .table-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .table-toolbar h3 { font-size: 1rem; color: var(--primary); }
+        .table-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+        .table-controls input, .table-controls select {
+            padding: 7px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.85rem;
+            background: #f8fafc;
+        }
+        .table-wrapper { overflow-x: auto; max-height: 520px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+        th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        th { background: #f8fafc; font-weight: 600; color: var(--text-muted); position: sticky; top: 0; z-index: 1; }
         tr:hover { background: #f1f5f9; }
-        .badge {
-            padding: 3px 8px;
-            border-radius: 12px;
-            font-size: 0.75rem;
-            font-weight: 600;
+        tr.row-highlighted { background: #fee2e2 !important; }
+
+        .pagination-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 12px;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
         }
+        .page-buttons { display: flex; gap: 6px; }
+        .btn-page {
+            padding: 5px 11px;
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+        .btn-page:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-page:hover:not(:disabled) { background: #e2e8f0; }
+
+        .badge { padding: 3px 8px; border-radius: 12px; font-size: 0.74rem; font-weight: 600; }
         .badge-ok { background: #dcfce7; color: #166534; }
         .badge-high { background: #fee2e2; color: #991b1b; }
-        .status-msg { text-align: center; padding: 12px; font-size: 0.9rem; color: var(--text-muted); }
+        .status-msg { text-align: center; padding: 16px; font-size: 0.9rem; color: var(--text-muted); }
     </style>
 </head>
 <body>
@@ -174,7 +248,13 @@
         </div>
     </div>
 
-    <!-- Filtros -->
+    <!-- Chips de Selección Cruzada Activa -->
+    <div id="activeChipsBar" class="chips-bar empty">
+        <span class="chips-label">Interacción cruzada:</span>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Haz clic en cualquier barra o punto de las gráficas para filtrar (doble clic para limpiar).</span>
+    </div>
+
+    <!-- Filtros Superiores -->
     <div class="filters-panel">
         <div class="filter-group">
             <label>Fecha Inicio</label>
@@ -204,7 +284,7 @@
             <label>Límite Alerta (ppm)</label>
             <input type="number" id="limitThreshold" value="80" step="5">
         </div>
-        <button class="btn-reset" onclick="resetFilters()">Limpiar Filtros</button>
+        <button class="btn-reset" onclick="resetAllFilters()">Restaurar Todo</button>
     </div>
 
     <!-- KPIs -->
@@ -231,11 +311,12 @@
         </div>
     </div>
 
-    <!-- Gráficos -->
+    <!-- Gráficos Interactivos Conectados -->
     <div class="charts-grid">
         <div class="chart-card col-12">
             <div class="chart-header">
                 <h3>Evolución Temporal del Residual (Promedio Diario y Máximo Registrado)</h3>
+                <span class="chart-hint">Clic en un día para filtrar • Doble clic para limpiar</span>
             </div>
             <div class="chart-container tall">
                 <canvas id="chartTimeline"></canvas>
@@ -245,6 +326,7 @@
         <div class="chart-card col-6">
             <div class="chart-header">
                 <h3>Top 10 Camaroneras por Residual Promedio</h3>
+                <span class="chart-hint">Clic en barra para filtrar</span>
             </div>
             <div class="chart-container">
                 <canvas id="chartCamaroneras"></canvas>
@@ -254,6 +336,7 @@
         <div class="chart-card col-6">
             <div class="chart-header">
                 <h3>Comparativa por Método Analítico y Turno</h3>
+                <span class="chart-hint">Clic en barra para filtrar</span>
             </div>
             <div class="chart-container">
                 <canvas id="chartMetodoTurno"></canvas>
@@ -263,6 +346,7 @@
         <div class="chart-card col-6">
             <div class="chart-header">
                 <h3>Dispersión: Gramaje vs. Resultado Residual</h3>
+                <span class="chart-hint">Clic en punto para resaltar muestra/lote</span>
             </div>
             <div class="chart-container">
                 <canvas id="chartScatter"></canvas>
@@ -272,6 +356,7 @@
         <div class="chart-card col-6">
             <div class="chart-header">
                 <h3>Residual Promedio por Tipo de Logística y Certificación</h3>
+                <span class="chart-hint">Clic en barra para filtrar</span>
             </div>
             <div class="chart-container">
                 <canvas id="chartLogistica"></canvas>
@@ -279,47 +364,158 @@
         </div>
     </div>
 
-    <!-- Tabla de Top Resultados / Alertas -->
+    <!-- Tabla Completa de Todos los Lotes con Filtro -->
     <div class="table-card">
-        <h3>Registros con Mayor Concentración Residual (Top 25 según filtros)</h3>
-        <table>
-            <thead>
-                <tr>
-                    <th>Fecha Análisis</th>
-                    <th>Lote</th>
-                    <th>Camaronera</th>
-                    <th>Piscina</th>
-                    <th>Placa</th>
-                    <th>Gramaje</th>
-                    <th>Método</th>
-                    <th>Turno</th>
-                    <th>Logística</th>
-                    <th>Resultado</th>
-                    <th>Estado</th>
-                </tr>
-            </thead>
-            <tbody id="tableBody">
-                <tr><td colspan="11" class="status-msg">Esperando datos...</td></tr>
-            </tbody>
-        </table>
+        <div class="table-toolbar">
+            <h3 id="tableTitle">Detalle Completo de Lotes y Muestras</h3>
+            <div class="table-controls">
+                <input type="text" id="filterLoteInput" placeholder="Buscar por N° de Lote...">
+                <select id="tableSortSelect">
+                    <option value="FECHA_DESC">Ordenar: Fecha más reciente</option>
+                    <option value="RES_DESC">Ordenar: Mayor Residual</option>
+                    <option value="RES_ASC">Ordenar: Menor Residual</option>
+                    <option value="LOTE_ASC">Ordenar: Lote (A-Z)</option>
+                </select>
+                <select id="pageSizeSelect">
+                    <option value="25">25 filas</option>
+                    <option value="50" selected>50 filas</option>
+                    <option value="100">100 filas</option>
+                    <option value="500">500 filas</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fecha Análisis</th>
+                        <th>Lote</th>
+                        <th>Camaronera</th>
+                        <th>Piscina</th>
+                        <th>Placa</th>
+                        <th>Gramaje</th>
+                        <th>Método</th>
+                        <th>Turno</th>
+                        <th>Certificación</th>
+                        <th>Logística</th>
+                        <th>Resultado</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr><td colspan="12" class="status-msg">Esperando datos...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination-bar">
+            <span id="paginationInfo">Mostrando 0 de 0 registros</span>
+            <div class="page-buttons">
+                <button class="btn-page" id="btnPrevPage" onclick="changePage(-1)">← Anterior</button>
+                <button class="btn-page" id="btnNextPage" onclick="changePage(1)">Siguiente →</button>
+            </div>
+        </div>
     </div>
 
     <script>
-        // NOMBRE EXACTO DEL ARCHIVO CSV EN TU REPOSITORIO GITHUB
         const CSV_FILENAME = 'OMICCMI0001_TblPlantaAnalisisDetalle_639318132920363610.csv';
 
         let rawData = [];
         let charts = {};
 
-        // Inicializar al cargar la página
+        // 1. ESTADO CENTRALIZADO DE LA VISTA
+        const estadoVista = {
+            itemSeleccionado: null, // ID único del punto seleccionado en dispersión (pt.id)
+            loteSeleccionado: null, // Lote asociado al punto seleccionado
+            filtroGrupo: {
+                fecha: null,
+                camaronera: null,
+                metodo: null,
+                turno: null,
+                logistica: null,
+                certificacion: null
+            },
+            busquedaLote: '',
+            ordenTabla: 'FECHA_DESC',
+            paginaActual: 1,
+            tamanoPagina: 50
+        };
+
         window.addEventListener('DOMContentLoaded', () => {
             loadCSVFromRepo();
-            document.getElementById('csvFileInput').addEventListener('change', handleManualFile);
-            ['filterStartDate', 'filterEndDate', 'filterMetodo', 'filterCamaronera', 'filterTurno', 'filterLogistica', 'limitThreshold']
-                .forEach(id => document.getElementById(id).addEventListener('change', applyFilters));
+            setupListeners();
         });
 
-        // Cargar CSV automáticamente desde GitHub Pages
+        function setupListeners() {
+            document.getElementById('csvFileInput').addEventListener('change', handleManualFile);
+
+            // Filtros superiores
+            ['filterStartDate', 'filterEndDate', 'filterMetodo', 'filterCamaronera', 'filterTurno', 'filterLogistica', 'limitThreshold']
+                .forEach(id => document.getElementById(id).addEventListener('change', () => {
+                    estadoVista.paginaActual = 1;
+                    renderVista();
+                }));
+
+            // Filtro de Lote en tabla
+            document.getElementById('filterLoteInput').addEventListener('input', (e) => {
+                estadoVista.busquedaLote = e.target.value.trim().toLowerCase();
+                estadoVista.paginaActual = 1;
+                renderVista();
+            });
+
+            // Orden y tamaño de página de tabla
+            document.getElementById('tableSortSelect').addEventListener('change', (e) => {
+                estadoVista.ordenTabla = e.target.value;
+                estadoVista.paginaActual = 1;
+                renderVista();
+            });
+
+            document.getElementById('pageSizeSelect').addEventListener('change', (e) => {
+                estadoVista.tamanoPagina = Number(e.target.value);
+                estadoVista.paginaActual = 1;
+                renderVista();
+            });
+
+            // Doble clic en cualquier canvas limpia la selección interactiva
+            ['chartTimeline', 'chartCamaroneras', 'chartMetodoTurno', 'chartScatter', 'chartLogistica'].forEach(canvasId => {
+                document.getElementById(canvasId).addEventListener('dblclick', () => {
+                    clearCrossSelection();
+                });
+            });
+        }
+
+        function clearCrossSelection() {
+            estadoVista.itemSeleccionado = null;
+            estadoVista.loteSeleccionado = null;
+            estadoVista.filtroGrupo = {
+                fecha: null,
+                camaronera: null,
+                metodo: null,
+                turno: null,
+                logistica: null,
+                certificacion: null
+            };
+            estadoVista.paginaActual = 1;
+            renderVista();
+        }
+
+        function resetAllFilters() {
+            document.getElementById('filterMetodo').value = 'ALL';
+            document.getElementById('filterCamaronera').value = 'ALL';
+            document.getElementById('filterTurno').value = 'ALL';
+            document.getElementById('filterLogistica').value = 'ALL';
+            document.getElementById('filterLoteInput').value = '';
+            estadoVista.busquedaLote = '';
+
+            const dates = rawData.map(d => d.fechaISO).filter(Boolean).sort();
+            if (dates.length > 0) {
+                document.getElementById('filterStartDate').value = dates[0];
+                document.getElementById('filterEndDate').value = dates[dates.length - 1];
+            }
+            clearCrossSelection();
+        }
+
         function loadCSVFromRepo() {
             Papa.parse(CSV_FILENAME, {
                 download: true,
@@ -327,17 +523,14 @@
                 delimiter: ";",
                 skipEmptyLines: true,
                 encoding: "UTF-8",
-                complete: function(results) {
-                    processParsedData(results.data, `Archivo conectado: ${CSV_FILENAME}`);
-                },
-                error: function(err) {
-                    document.getElementById('subtitleInfo').textContent = 
+                complete: (results) => processParsedData(results.data, `Archivo conectado: ${CSV_FILENAME}`),
+                error: () => {
+                    document.getElementById('subtitleInfo').textContent =
                         `No se encontró '${CSV_FILENAME}' en el repositorio. Usa el botón superior para cargar tu CSV.`;
                 }
             });
         }
 
-        // Cargar CSV manualmente desde la PC
         function handleManualFile(e) {
             const file = e.target.files[0];
             if (!file) return;
@@ -346,13 +539,10 @@
                 delimiter: ";",
                 skipEmptyLines: true,
                 encoding: "UTF-8",
-                complete: function(results) {
-                    processParsedData(results.data, `Archivo cargado localmente: ${file.name}`);
-                }
+                complete: (results) => processParsedData(results.data, `Archivo cargado localmente: ${file.name}`)
             });
         }
 
-        // Parsear fechas en formato DD/MM/YYYY HH:mm o YYYY-MM-DD
         function parseCustomDate(dateStr) {
             if (!dateStr) return null;
             const clean = dateStr.trim();
@@ -373,12 +563,10 @@
             return `${y}-${m}-${d}`;
         }
 
-        // Limpiar y normalizar columnas
         function processParsedData(data, sourceLabel) {
-            rawData = data.map(row => {
+            rawData = data.map((row, index) => {
                 const resVal = parseFloat(String(row['Resultado'] || '').replace(',', '.'));
                 const gramVal = parseFloat(String(row['Gramaje'] || '0').replace(',', '.'));
-                
                 const fechaAnalisis = parseCustomDate(row['Fecha y hora del análisis']) || parseCustomDate(row['Fecha y hora de creación']);
                 const fechaCreacion = parseCustomDate(row['Fecha y hora de creación']);
 
@@ -389,8 +577,9 @@
                 }
 
                 return {
-                    lote: (row['Lote'] || '').trim(),
-                    placa: (row['Placa'] || '').trim(),
+                    id: `REG-${index + 1}`,
+                    lote: (row['Lote'] || 'Sin lote').trim(),
+                    placa: (row['Placa'] || '-').trim(),
                     resultado: isNaN(resVal) ? null : resVal,
                     gramaje: isNaN(gramVal) ? 0 : gramVal,
                     camaronera: (row['Nombre de camaronera'] || 'Sin especificar').trim(),
@@ -399,8 +588,8 @@
                     turno: (row['TurnoEnum'] || 'Sin especificar').trim(),
                     certificacion: (row['Certificación'] || 'Sin especificar').trim(),
                     metodo: (row['Método'] || 'Sin especificar').trim(),
-                    tipoResultado: (row['Tipos de resultado'] || '').trim(),
                     fechaAnalisis: fechaAnalisis,
+                    timestamp: fechaAnalisis ? fechaAnalisis.getTime() : 0,
                     fechaISO: toISODateString(fechaAnalisis),
                     fechaTexto: (row['Fecha y hora del análisis'] || row['Fecha y hora de creación'] || '').trim(),
                     tat: tatMinutes
@@ -409,7 +598,7 @@
 
             document.getElementById('subtitleInfo').textContent = `${sourceLabel} | ${rawData.length} registros válidos`;
             populateFilterDropdowns();
-            applyFilters();
+            renderVista();
         }
 
         function populateFilterDropdowns() {
@@ -437,41 +626,108 @@
             });
         }
 
-        function resetFilters() {
-            document.getElementById('filterMetodo').value = 'ALL';
-            document.getElementById('filterCamaronera').value = 'ALL';
-            document.getElementById('filterTurno').value = 'ALL';
-            document.getElementById('filterLogistica').value = 'ALL';
-            const dates = rawData.map(d => d.fechaISO).filter(Boolean).sort();
-            if (dates.length > 0) {
-                document.getElementById('filterStartDate').value = dates[0];
-                document.getElementById('filterEndDate').value = dates[dates.length - 1];
-            }
-            applyFilters();
-        }
-
-        function applyFilters() {
+        // Obtiene datos filtrados por controles superiores + filtros cruzados de grupo
+        function getFilteredDataset(opciones = { ignorarGrupo: null }) {
             const start = document.getElementById('filterStartDate').value;
             const end = document.getElementById('filterEndDate').value;
             const metodo = document.getElementById('filterMetodo').value;
             const camaronera = document.getElementById('filterCamaronera').value;
             const turno = document.getElementById('filterTurno').value;
             const logistica = document.getElementById('filterLogistica').value;
-            const threshold = parseFloat(document.getElementById('limitThreshold').value) || 80;
+            const fg = estadoVista.filtroGrupo;
 
-            const filtered = rawData.filter(d => {
+            return rawData.filter(d => {
+                // Filtros base superiores
                 if (start && d.fechaISO && d.fechaISO < start) return false;
                 if (end && d.fechaISO && d.fechaISO > end) return false;
                 if (metodo !== 'ALL' && d.metodo !== metodo) return false;
                 if (camaronera !== 'ALL' && d.camaronera !== camaronera) return false;
                 if (turno !== 'ALL' && d.turno !== turno) return false;
                 if (logistica !== 'ALL' && d.logistica !== logistica) return false;
+
+                // Búsqueda por lote
+                if (estadoVista.busquedaLote && !d.lote.toLowerCase().includes(estadoVista.busquedaLote)) return false;
+
+                // Filtros cruzados por clic en gráficas
+                if (opciones.ignorarGrupo !== 'fecha' && fg.fecha && d.fechaISO !== fg.fecha) return false;
+                if (opciones.ignorarGrupo !== 'camaronera' && fg.camaronera && d.camaronera !== fg.camaronera) return false;
+                if (opciones.ignorarGrupo !== 'metodoTurno') {
+                    if (fg.metodo && d.metodo !== fg.metodo) return false;
+                    if (fg.turno && d.turno !== fg.turno) return false;
+                }
+                if (opciones.ignorarGrupo !== 'logisticaCert') {
+                    if (fg.logistica && d.logistica !== fg.logistica) return false;
+                    if (fg.certificacion && d.certificacion !== fg.certificacion) return false;
+                }
+
                 return true;
             });
+        }
 
-            updateKPIs(filtered, threshold);
-            updateCharts(filtered, threshold);
-            updateTable(filtered, threshold);
+        // 2. FUNCIÓN MAESTRA QUE RECALCULA Y REPINTA TODA LA VISTA
+        function renderVista() {
+            const threshold = parseFloat(document.getElementById('limitThreshold').value) || 80;
+            const datosFiltrados = getFilteredDataset();
+
+            // Si hay un itemSeleccionado puntual en dispersión, los KPIs y tabla reflejan esa selección
+            const datosParaKPIs = estadoVista.itemSeleccionado
+                ? datosFiltrados.filter(d => d.id === estadoVista.itemSeleccionado)
+                : datosFiltrados;
+
+            renderChips();
+            updateKPIs(datosParaKPIs, threshold);
+            updateCharts(datosFiltrados, threshold);
+            updateTable(datosFiltrados, threshold);
+        }
+
+        function renderChips() {
+            const bar = document.getElementById('activeChipsBar');
+            const chips = [];
+            const fg = estadoVista.filtroGrupo;
+
+            if (estadoVista.itemSeleccionado) {
+                chips.push(`<div class="chip alert-chip" onclick="quitarFiltro('item')">Lote: ${estadoVista.loteSeleccionado} (${estadoVista.itemSeleccionado}) <span class="close-x">✕</span></div>`);
+            }
+            if (fg.fecha) {
+                chips.push(`<div class="chip" onclick="quitarFiltro('fecha')">Fecha: ${fg.fecha} <span class="close-x">✕</span></div>`);
+            }
+            if (fg.camaronera) {
+                chips.push(`<div class="chip" onclick="quitarFiltro('camaronera')">Camaronera: ${fg.camaronera} <span class="close-x">✕</span></div>`);
+            }
+            if (fg.metodo || fg.turno) {
+                chips.push(`<div class="chip" onclick="quitarFiltro('metodoTurno')">${fg.metodo || ''} ${fg.turno ? '• ' + fg.turno : ''} <span class="close-x">✕</span></div>`);
+            }
+            if (fg.logistica || fg.certificacion) {
+                chips.push(`<div class="chip" onclick="quitarFiltro('logisticaCert')">${fg.logistica || ''} ${fg.certificacion ? '• ' + fg.certificacion : ''} <span class="close-x">✕</span></div>`);
+            }
+
+            if (chips.length === 0) {
+                bar.className = 'chips-bar empty';
+                bar.innerHTML = `<span class="chips-label">Interacción cruzada:</span>
+                    <span style="font-size: 0.8rem; color: var(--text-muted);">Haz clic en cualquier barra o punto de las gráficas para filtrar (doble clic para limpiar).</span>`;
+            } else {
+                bar.className = 'chips-bar';
+                bar.innerHTML = `<span class="chips-label">Filtros activos:</span> ${chips.join('')}`;
+            }
+        }
+
+        function quitarFiltro(tipo) {
+            if (tipo === 'item') {
+                estadoVista.itemSeleccionado = null;
+                estadoVista.loteSeleccionado = null;
+            } else if (tipo === 'fecha') {
+                estadoVista.filtroGrupo.fecha = null;
+            } else if (tipo === 'camaronera') {
+                estadoVista.filtroGrupo.camaronera = null;
+            } else if (tipo === 'metodoTurno') {
+                estadoVista.filtroGrupo.metodo = null;
+                estadoVista.filtroGrupo.turno = null;
+            } else if (tipo === 'logisticaCert') {
+                estadoVista.filtroGrupo.logistica = null;
+                estadoVista.filtroGrupo.certificacion = null;
+            }
+            estadoVista.paginaActual = 1;
+            renderVista();
         }
 
         function updateKPIs(data, threshold) {
@@ -490,17 +746,12 @@
             }
 
             const vals = data.map(d => d.resultado);
-            const sum = vals.reduce((a, b) => a + b, 0);
-            const avg = sum / total;
-            const min = Math.min(...vals);
-            const max = Math.max(...vals);
-
+            const avg = vals.reduce((a, b) => a + b, 0) / total;
             document.getElementById('kpiPromedio').textContent = avg.toFixed(2);
-            document.getElementById('kpiMaxMin').textContent = `Mín: ${min.toFixed(1)} | Máx: ${max.toFixed(1)}`;
+            document.getElementById('kpiMaxMin').textContent = `Mín: ${Math.min(...vals).toFixed(1)} | Máx: ${Math.max(...vals).toFixed(1)}`;
 
             const alertas = data.filter(d => d.resultado > threshold).length;
-            const pctAlerta = (alertas / total) * 100;
-            document.getElementById('kpiAlertaPct').textContent = `${pctAlerta.toFixed(1)}%`;
+            document.getElementById('kpiAlertaPct').textContent = `${((alertas / total) * 100).toFixed(1)}%`;
             document.getElementById('kpiAlertaCount').textContent = `${alertas} muestras > ${threshold}`;
 
             const tats = data.map(d => d.tat).filter(t => t !== null);
@@ -514,10 +765,11 @@
             charts[id] = new Chart(ctx, config);
         }
 
-        function updateCharts(data, threshold) {
-            // 1. Evolución Temporal por Fecha
+        function updateCharts(datosFiltrados, threshold) {
+            // --- 1. LÍNEA TEMPORAL ---
+            const datosTimeline = getFilteredDataset({ ignorarGrupo: 'fecha' });
             const byDate = {};
-            data.forEach(d => {
+            datosTimeline.forEach(d => {
                 if (!d.fechaISO) return;
                 if (!byDate[d.fechaISO]) byDate[d.fechaISO] = [];
                 byDate[d.fechaISO].push(d.resultado);
@@ -526,6 +778,12 @@
             const dailyAvg = sortedDates.map(dt => (byDate[dt].reduce((a, b) => a + b, 0) / byDate[dt].length).toFixed(2));
             const dailyMax = sortedDates.map(dt => Math.max(...byDate[dt]).toFixed(2));
             const limitLine = sortedDates.map(() => threshold);
+
+            const pointColors = sortedDates.map(dt => {
+                if (!estadoVista.filtroGrupo.fecha) return '#0f4c81';
+                return dt === estadoVista.filtroGrupo.fecha ? '#dc2626' : '#cbd5e1';
+            });
+            const pointRadii = sortedDates.map(dt => dt === estadoVista.filtroGrupo.fecha ? 7 : 3.5);
 
             renderChart('chartTimeline', {
                 type: 'line',
@@ -536,7 +794,10 @@
                             label: 'Promedio Diario',
                             data: dailyAvg,
                             borderColor: '#0f4c81',
-                            backgroundColor: 'rgba(15, 76, 129, 0.12)',
+                            backgroundColor: 'rgba(15, 76, 129, 0.1)',
+                            pointBackgroundColor: pointColors,
+                            pointBorderColor: pointColors,
+                            pointRadius: pointRadii,
                             fill: true,
                             tension: 0.3,
                             borderWidth: 2.5
@@ -545,10 +806,9 @@
                             label: 'Máximo Diario',
                             data: dailyMax,
                             borderColor: '#f59e0b',
-                            backgroundColor: 'transparent',
                             borderDash: [4, 4],
                             tension: 0.2,
-                            borderWidth: 2
+                            borderWidth: 1.8
                         },
                         {
                             label: `Límite Alerta (${threshold})`,
@@ -559,12 +819,24 @@
                         }
                     ]
                 },
-                options: { responsive: true, maintainAspectRatio: false }
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onClick: (_evt, elements) => {
+                        if (!elements.length) return;
+                        const idx = elements[0].index;
+                        const fechaClic = sortedDates[idx];
+                        estadoVista.filtroGrupo.fecha = (estadoVista.filtroGrupo.fecha === fechaClic) ? null : fechaClic;
+                        estadoVista.paginaActual = 1;
+                        renderVista();
+                    }
+                }
             });
 
-            // 2. Top 10 Camaroneras
+            // --- 2. TOP 10 CAMARONERAS ---
+            const datosCam = getFilteredDataset({ ignorarGrupo: 'camaronera' });
             const byCam = {};
-            data.forEach(d => {
+            datosCam.forEach(d => {
                 if (!byCam[d.camaronera]) byCam[d.camaronera] = [];
                 byCam[d.camaronera].push(d.resultado);
             });
@@ -573,6 +845,11 @@
                 .sort((a, b) => b.avg - a.avg)
                 .slice(0, 10);
 
+            const camColors = camRanking.map(c => {
+                if (!estadoVista.filtroGrupo.camaronera) return '#0284c7';
+                return c.name === estadoVista.filtroGrupo.camaronera ? '#dc2626' : '#cbd5e1';
+            });
+
             renderChart('chartCamaroneras', {
                 type: 'bar',
                 data: {
@@ -580,38 +857,86 @@
                     datasets: [{
                         label: 'Residual Promedio',
                         data: camRanking.map(c => c.avg.toFixed(2)),
-                        backgroundColor: '#0284c7',
+                        backgroundColor: camColors,
                         borderRadius: 5
                     }]
                 },
-                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onClick: (_evt, elements) => {
+                        if (!elements.length) return;
+                        const idx = elements[0].index;
+                        const camNombre = camRanking[idx].name;
+                        estadoVista.filtroGrupo.camaronera = (estadoVista.filtroGrupo.camaronera === camNombre) ? null : camNombre;
+                        estadoVista.paginaActual = 1;
+                        renderVista();
+                    }
+                }
             });
 
-            // 3. Método Analítico y Turno
-            const metodos = [...new Set(data.map(d => d.metodo))];
-            const turnos = [...new Set(data.map(d => d.turno))];
-            const colors = ['#0f4c81', '#0284c7', '#f59e0b', '#16a34a'];
+            // --- 3. MÉTODO ANALÍTICO Y TURNO ---
+            const datosMet = getFilteredDataset({ ignorarGrupo: 'metodoTurno' });
+            const metodos = [...new Set(datosMet.map(d => d.metodo))];
+            const turnos = [...new Set(datosMet.map(d => d.turno))];
+            const baseColors = ['#0f4c81', '#0284c7', '#f59e0b', '#16a34a'];
 
             const datasetsTurno = turnos.map((t, idx) => ({
                 label: t,
                 data: metodos.map(m => {
-                    const sub = data.filter(d => d.metodo === m && d.turno === t);
+                    const sub = datosMet.filter(d => d.metodo === m && d.turno === t);
                     return sub.length ? (sub.reduce((a, b) => a + b.resultado, 0) / sub.length).toFixed(2) : 0;
                 }),
-                backgroundColor: colors[idx % colors.length],
+                backgroundColor: metodos.map(m => {
+                    const selM = estadoVista.filtroGrupo.metodo;
+                    const selT = estadoVista.filtroGrupo.turno;
+                    if (!selM && !selT) return baseColors[idx % baseColors.length];
+                    return (selM === m && selT === t) ? '#dc2626' : '#cbd5e1';
+                }),
                 borderRadius: 4
             }));
 
             renderChart('chartMetodoTurno', {
                 type: 'bar',
                 data: { labels: metodos, datasets: datasetsTurno },
-                options: { responsive: true, maintainAspectRatio: false }
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onClick: (_evt, elements) => {
+                        if (!elements.length) return;
+                        const el = elements[0];
+                        const mClic = metodos[el.index];
+                        const tClic = turnos[el.datasetIndex];
+                        const yaActivo = (estadoVista.filtroGrupo.metodo === mClic && estadoVista.filtroGrupo.turno === tClic);
+                        estadoVista.filtroGrupo.metodo = yaActivo ? null : mClic;
+                        estadoVista.filtroGrupo.turno = yaActivo ? null : tClic;
+                        estadoVista.paginaActual = 1;
+                        renderVista();
+                    }
+                }
             });
 
-            // 4. Dispersión Gramaje vs Resultado
-            const scatterPoints = data
+            // --- 4. DISPERSIÓN GRAMAJE VS RESULTADO (CON RESALTADO DE PUNTO SIN OCULTAR LOS DEMÁS) ---
+            const scatterPoints = datosFiltrados
                 .filter(d => d.gramaje > 0)
-                .map(d => ({ x: d.gramaje, y: d.resultado }));
+                .map(d => ({
+                    x: d.gramaje,
+                    y: d.resultado,
+                    id: d.id,
+                    lote: d.lote,
+                    camaronera: d.camaronera
+                }));
+
+            const hasSelectedItem = Boolean(estadoVista.itemSeleccionado);
+            const scatterBgColors = scatterPoints.map(pt => {
+                if (!hasSelectedItem) return 'rgba(2, 132, 199, 0.55)';
+                return pt.id === estadoVista.itemSeleccionado ? '#dc2626' : '#cbd5e1';
+            });
+            const scatterRadii = scatterPoints.map(pt => {
+                if (!hasSelectedItem) return 4;
+                return pt.id === estadoVista.itemSeleccionado ? 8 : 3;
+            });
 
             renderChart('chartScatter', {
                 type: 'scatter',
@@ -619,53 +944,131 @@
                     datasets: [{
                         label: 'Muestras (Gramaje vs Residual)',
                         data: scatterPoints,
-                        backgroundColor: 'rgba(2, 132, 199, 0.55)'
+                        backgroundColor: scatterBgColors,
+                        borderColor: scatterBgColors,
+                        pointRadius: scatterRadii,
+                        pointHoverRadius: 7
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    const pt = ctx.raw;
+                                    return `Lote: ${pt.lote} | Gramaje: ${pt.x}g | Residual: ${pt.y}`;
+                                }
+                            }
+                        }
+                    },
                     scales: {
                         x: { title: { display: true, text: 'Gramaje (g)' } },
                         y: { title: { display: true, text: 'Resultado Residual' } }
+                    },
+                    onClick: (_evt, elements) => {
+                        if (!elements.length) return;
+                        const idx = elements[0].index;
+                        const pt = scatterPoints[idx];
+                        if (estadoVista.itemSeleccionado === pt.id) {
+                            estadoVista.itemSeleccionado = null;
+                            estadoVista.loteSeleccionado = null;
+                        } else {
+                            estadoVista.itemSeleccionado = pt.id;
+                            estadoVista.loteSeleccionado = pt.lote;
+                        }
+                        estadoVista.paginaActual = 1;
+                        renderVista();
                     }
                 }
             });
 
-            // 5. Logística y Certificación
-            const logisticas = [...new Set(data.map(d => d.logistica))];
-            const certs = [...new Set(data.map(d => d.certificacion))];
+            // --- 5. LOGÍSTICA Y CERTIFICACIÓN ---
+            const datosLog = getFilteredDataset({ ignorarGrupo: 'logisticaCert' });
+            const logisticas = [...new Set(datosLog.map(d => d.logistica))];
+            const certs = [...new Set(datosLog.map(d => d.certificacion))];
 
             const datasetsCert = certs.map((c, idx) => ({
                 label: c,
                 data: logisticas.map(l => {
-                    const sub = data.filter(d => d.logistica === l && d.certificacion === c);
+                    const sub = datosLog.filter(d => d.logistica === l && d.certificacion === c);
                     return sub.length ? (sub.reduce((a, b) => a + b.resultado, 0) / sub.length).toFixed(2) : 0;
                 }),
-                backgroundColor: colors[(idx + 1) % colors.length],
+                backgroundColor: logisticas.map(l => {
+                    const selL = estadoVista.filtroGrupo.logistica;
+                    const selC = estadoVista.filtroGrupo.certificacion;
+                    if (!selL && !selC) return baseColors[(idx + 1) % baseColors.length];
+                    return (selL === l && selC === c) ? '#dc2626' : '#cbd5e1';
+                }),
                 borderRadius: 4
             }));
 
             renderChart('chartLogistica', {
                 type: 'bar',
                 data: { labels: logisticas, datasets: datasetsCert },
-                options: { responsive: true, maintainAspectRatio: false }
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onClick: (_evt, elements) => {
+                        if (!elements.length) return;
+                        const el = elements[0];
+                        const lClic = logisticas[el.index];
+                        const cClic = certs[el.datasetIndex];
+                        const yaActivo = (estadoVista.filtroGrupo.logistica === lClic && estadoVista.filtroGrupo.certificacion === cClic);
+                        estadoVista.filtroGrupo.logistica = yaActivo ? null : lClic;
+                        estadoVista.filtroGrupo.certificacion = yaActivo ? null : cClic;
+                        estadoVista.paginaActual = 1;
+                        renderVista();
+                    }
+                }
             });
         }
 
+        // 3. TABLA COMPLETA DE TODOS LOS LOTES CON PAGINACIÓN Y ORDENAMIENTO
         function updateTable(data, threshold) {
             const tbody = document.getElementById('tableBody');
-            const topRows = [...data].sort((a, b) => b.resultado - a.resultado).slice(0, 25);
 
-            if (topRows.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="11" class="status-msg">No hay registros para los filtros seleccionados.</td></tr>';
+            // Si hay un lote seleccionado desde el gráfico de dispersión, mostrar ese lote completo
+            let filasTabla = [...data];
+            if (estadoVista.loteSeleccionado) {
+                filasTabla = filasTabla.filter(r => r.lote === estadoVista.loteSeleccionado);
+            }
+
+            // Ordenamiento
+            filasTabla.sort((a, b) => {
+                if (estadoVista.ordenTabla === 'RES_DESC') return b.resultado - a.resultado;
+                if (estadoVista.ordenTabla === 'RES_ASC') return a.resultado - b.resultado;
+                if (estadoVista.ordenTabla === 'LOTE_ASC') return a.lote.localeCompare(b.lote);
+                return b.timestamp - a.timestamp; // FECHA_DESC por defecto
+            });
+
+            const totalFilas = filasTabla.length;
+            const totalPaginas = Math.max(1, Math.ceil(totalFilas / estadoVista.tamanoPagina));
+            if (estadoVista.paginaActual > totalPaginas) estadoVista.paginaActual = totalPaginas;
+
+            const inicio = (estadoVista.paginaActual - 1) * estadoVista.tamanoPagina;
+            const fin = inicio + estadoVista.tamanoPagina;
+            const paginaFilas = filasTabla.slice(inicio, fin);
+
+            document.getElementById('tableTitle').textContent = `Detalle Completo de Lotes (${totalFilas.toLocaleString()} registros)`;
+            document.getElementById('paginationInfo').textContent = totalFilas === 0
+                ? 'Mostrando 0 de 0 registros'
+                : `Mostrando ${inicio + 1} - ${Math.min(fin, totalFilas)} de ${totalFilas.toLocaleString()} registros (Página ${estadoVista.paginaActual} de ${totalPaginas})`;
+
+            document.getElementById('btnPrevPage').disabled = estadoVista.paginaActual <= 1;
+            document.getElementById('btnNextPage').disabled = estadoVista.paginaActual >= totalPaginas;
+
+            if (paginaFilas.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="12" class="status-msg">No hay lotes que coincidan con los filtros seleccionados.</td></tr>';
                 return;
             }
 
-            tbody.innerHTML = topRows.map(r => {
+            tbody.innerHTML = paginaFilas.map(r => {
                 const isHigh = r.resultado > threshold;
+                const isSelectedRow = r.id === estadoVista.itemSeleccionado;
                 return `
-                    <tr>
+                    <tr class="${isSelectedRow ? 'row-highlighted' : ''}">
                         <td>${r.fechaTexto}</td>
                         <td><strong>${r.lote}</strong></td>
                         <td>${r.camaronera}</td>
@@ -674,12 +1077,18 @@
                         <td>${r.gramaje}</td>
                         <td>${r.metodo}</td>
                         <td>${r.turno}</td>
+                        <td>${r.certificacion}</td>
                         <td>${r.logistica}</td>
                         <td><strong>${r.resultado.toFixed(2)}</strong></td>
                         <td><span class="badge ${isHigh ? 'badge-high' : 'badge-ok'}">${isHigh ? 'Sobre Límite' : 'Normal'}</span></td>
                     </tr>
                 `;
             }).join('');
+        }
+
+        function changePage(delta) {
+            estadoVista.paginaActual += delta;
+            renderVista();
         }
     </script>
 </body>
