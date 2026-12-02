@@ -3,2733 +3,684 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Gerencial - Calidad y Rendimiento</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js y Plugin DataLabels -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
-    <!-- PapaParse para leer CSV -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-    <!-- FontAwesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+    <title>Dashboard de Control de Residuales - Calidad</title>
+    <!-- Librerías externas vía CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
-        .tab-content { display: none; }
-        .tab-content.active { display: block; }
-        .tab-btn.active { border-bottom: 2px solid #0f172a; color: #0f172a; font-weight: 700; }
-        .gerencial-table th { background-color: #1e293b; color: white; padding: 10px 12px; text-align: left; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.03em; }
-        .gerencial-table td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; font-size: 0.84rem; }
-        .badge-green { background-color: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 9999px; font-weight: 600; font-size: 0.78rem; }
-        .badge-yellow { background-color: #fef08a; color: #854d0e; padding: 4px 8px; border-radius: 9999px; font-weight: 600; font-size: 0.78rem; }
-        .badge-red { background-color: #fee2e2; color: #991b1b; padding: 4px 8px; border-radius: 9999px; font-weight: 600; font-size: 0.78rem; }
-        .bar-composition { display: flex; height: 12px; border-radius: 6px; overflow: hidden; width: 100%; min-width: 100px; background-color: #e2e8f0;}
-        .bar-a { background-color: #10b981; }
-        .bar-b { background-color: #f59e0b; }
-        .bar-c { background-color: #ef4444; }
-        .bar-d { background-color: #6366f1; }
-        .bar-rej { background-color: #475569; }
+        :root {
+            --bg-body: #f1f5f9;
+            --bg-card: #ffffff;
+            --primary: #0f4c81;
+            --secondary: #0284c7;
+            --accent: #f59e0b;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        body { background-color: var(--bg-body); color: var(--text-main); padding: 20px; }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 20px 25px;
+            border-radius: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .header h1 { font-size: 1.5rem; font-weight: 700; }
+        .header p { font-size: 0.9rem; opacity: 0.9; margin-top: 4px; }
+
+        .file-upload-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 8px 14px;
+            border-radius: 8px;
+        }
+        .file-upload-box input[type="file"] { font-size: 0.85rem; color: white; }
+
+        /* Panel de Filtros */
+        .filters-panel {
+            background: var(--bg-card);
+            padding: 18px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .filter-group { display: flex; flex-direction: column; gap: 5px; }
+        .filter-group label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+        .filter-group select, .filter-group input {
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.9rem;
+            background: #f8fafc;
+            color: var(--text-main);
+        }
+        .btn-reset {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-weight: 600;
+            cursor: pointer;
+            align-self: flex-end;
+            height: 37px;
+            transition: background 0.2s;
+        }
+        .btn-reset:hover { background: var(--secondary); }
+
+        /* Tarjetas KPI */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .kpi-card {
+            background: var(--bg-card);
+            padding: 18px;
+            border-radius: 12px;
+            border-left: 5px solid var(--primary);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .kpi-card.warn { border-left-color: var(--accent); }
+        .kpi-card.danger { border-left-color: var(--danger); }
+        .kpi-card.success { border-left-color: var(--success); }
+        .kpi-title { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
+        .kpi-value { font-size: 1.75rem; font-weight: 700; margin: 6px 0; color: var(--text-main); }
+        .kpi-sub { font-size: 0.8rem; color: var(--text-muted); }
+
+        /* Grid de Gráficos */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 18px;
+            margin-bottom: 20px;
+        }
+        .chart-card {
+            background: var(--bg-card);
+            padding: 18px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .col-12 { grid-column: span 12; }
+        .col-6 { grid-column: span 6; }
+        .col-4 { grid-column: span 4; }
+        @media (max-width: 1024px) { .col-6, .col-4 { grid-column: span 12; } }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .chart-header h3 { font-size: 1rem; font-weight: 600; color: var(--primary); }
+        .chart-container { position: relative; height: 300px; width: 100%; }
+        .chart-container.tall { height: 340px; }
+
+        /* Tabla de alertas / registros */
+        .table-card {
+            background: var(--bg-card);
+            padding: 18px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow-x: auto;
+        }
+        .table-card h3 { font-size: 1rem; color: var(--primary); margin-bottom: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        th { background: #f8fafc; font-weight: 600; color: var(--text-muted); }
+        tr:hover { background: #f1f5f9; }
+        .badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge-ok { background: #dcfce7; color: #166534; }
+        .badge-high { background: #fee2e2; color: #991b1b; }
+        .status-msg { text-align: center; padding: 12px; font-size: 0.9rem; color: var(--text-muted); }
     </style>
 </head>
-<body class="text-slate-800">
+<body>
 
-    <header class="bg-white shadow-sm px-6 py-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 sticky top-0 z-50">
+    <div class="header">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900">Análisis de Calidad y Rendimiento Industrial</h1>
-            <p class="text-sm text-slate-500">Integración: Liquidación (OMIPROD), Defectos (%), Organoléptico, Sabores, Branquias y Tiempos FIFO</p>
+            <h1>Monitoreo Analítico de Residuales (SO₂)</h1>
+            <p id="subtitleInfo">Cargando base de datos desde el repositorio...</p>
         </div>
-        <div class="flex items-center gap-3">
-            <label class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-md cursor-pointer text-sm transition font-semibold">
-                <i class="fa-solid fa-upload mr-2"></i> Cargar CSVs Locales
-                <input type="file" id="fileInput" multiple accept=".csv" class="hidden">
-            </label>
-            <span id="status-indicator" class="text-xs font-semibold px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full">Iniciando sistema...</span>
+        <div class="file-upload-box">
+            <label for="csvFileInput" style="font-size: 0.82rem; font-weight: 600;">Cargar otro CSV (;):</label>
+            <input type="file" id="csvFileInput" accept=".csv">
         </div>
-    </header>
+    </div>
 
-    <nav class="bg-white px-6 border-b border-slate-200 overflow-x-auto">
-        <ul class="flex gap-6 text-sm text-slate-500 min-w-max">
-            <li><button class="tab-btn active py-4 hover:text-slate-800 transition" onclick="openTab(event, 'tab1')">1. Rendimiento Industrial y Calidad</button></li>
-            <li><button class="tab-btn py-4 hover:text-slate-800 transition" onclick="openTab(event, 'tab2')">2. Matriz Organoléptica y Lotes</button></li>
-            <li><button class="tab-btn py-4 hover:text-slate-800 transition" onclick="openTab(event, 'tab3')">3. Ranking General de Proveedores</button></li>
-            <li><button class="tab-btn py-4 hover:text-indigo-700 text-indigo-600 transition flex items-center gap-1.5" onclick="openTab(event, 'tab4')"><i class="fa-solid fa-flask-vial"></i> 4. Análisis de Sabores y Combustible</button></li>
-            <li><button class="tab-btn py-4 hover:text-teal-700 text-teal-600 transition flex items-center gap-1.5" onclick="openTab(event, 'tab5')"><i class="fa-solid fa-stopwatch"></i> 5. Tiempos de Espera FIFO y Calidad</button></li>
-        </ul>
-    </nav>
+    <!-- Filtros -->
+    <div class="filters-panel">
+        <div class="filter-group">
+            <label>Fecha Inicio</label>
+            <input type="date" id="filterStartDate">
+        </div>
+        <div class="filter-group">
+            <label>Fecha Fin</label>
+            <input type="date" id="filterEndDate">
+        </div>
+        <div class="filter-group">
+            <label>Método</label>
+            <select id="filterMetodo"><option value="ALL">Todos</option></select>
+        </div>
+        <div class="filter-group">
+            <label>Camaronera</label>
+            <select id="filterCamaronera"><option value="ALL">Todas</option></select>
+        </div>
+        <div class="filter-group">
+            <label>Turno</label>
+            <select id="filterTurno"><option value="ALL">Todos</option></select>
+        </div>
+        <div class="filter-group">
+            <label>Logística</label>
+            <select id="filterLogistica"><option value="ALL">Todas</option></select>
+        </div>
+        <div class="filter-group">
+            <label>Límite Alerta (ppm)</label>
+            <input type="number" id="limitThreshold" value="80" step="5">
+        </div>
+        <button class="btn-reset" onclick="resetFilters()">Limpiar Filtros</button>
+    </div>
 
-    <!-- BARRA DE FILTROS GLOBALES (MES EN CURSO POR DEFECTO + HISTÓRICO) -->
-    <div class="bg-slate-100 border-b border-slate-200 px-6 py-3">
-        <div class="max-w-7xl mx-auto flex flex-wrap items-end gap-4">
-            <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase mb-1"><i class="fa-regular fa-calendar mr-1"></i> Llegada Desde</label>
-                <input type="date" id="filterFechaDesde" onchange="renderDashboard()" class="bg-white border border-slate-300 rounded px-3 py-1.5 text-sm text-slate-700 focus:outline-none focus:border-slate-500">
+    <!-- KPIs -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-title">Total Muestras Analizadas</div>
+            <div class="kpi-value" id="kpiTotal">0</div>
+            <div class="kpi-sub" id="kpiLotes">0 lotes únicos</div>
+        </div>
+        <div class="kpi-card success">
+            <div class="kpi-title">Residual Promedio</div>
+            <div class="kpi-value" id="kpiPromedio">0.00</div>
+            <div class="kpi-sub" id="kpiMaxMin">Mín: 0 | Máx: 0</div>
+        </div>
+        <div class="kpi-card warn">
+            <div class="kpi-title">% Sobre Límite Alerta</div>
+            <div class="kpi-value" id="kpiAlertaPct">0.0%</div>
+            <div class="kpi-sub" id="kpiAlertaCount">0 muestras fuera de rango</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-title">Tiempo Respuesta Lab (TAT)</div>
+            <div class="kpi-value" id="kpiTat">0 min</div>
+            <div class="kpi-sub">Promedio Creación → Análisis</div>
+        </div>
+    </div>
+
+    <!-- Gráficos -->
+    <div class="charts-grid">
+        <div class="chart-card col-12">
+            <div class="chart-header">
+                <h3>Evolución Temporal del Residual (Promedio Diario y Máximo Registrado)</h3>
             </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-600 uppercase mb-1"><i class="fa-regular fa-calendar-check mr-1"></i> Llegada Hasta</label>
-                <input type="date" id="filterFechaHasta" onchange="renderDashboard()" class="bg-white border border-slate-300 rounded px-3 py-1.5 text-sm text-slate-700 focus:outline-none focus:border-slate-500">
+            <div class="chart-container tall">
+                <canvas id="chartTimeline"></canvas>
             </div>
-            <div class="min-w-[200px]">
-                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Camaronera Oficial</label>
-                <select id="filterCamaronera" onchange="renderDashboard()" class="bg-white border border-slate-300 rounded px-3 py-1.5 text-sm w-full text-slate-700">
-                    <option value="ALL">Todas las Camaroneras</option>
-                </select>
+        </div>
+
+        <div class="chart-card col-6">
+            <div class="chart-header">
+                <h3>Top 10 Camaroneras por Residual Promedio</h3>
             </div>
-            <div class="min-w-[160px]">
-                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Categoría (Clase)</label>
-                <select id="filterClase" onchange="renderDashboard()" class="bg-white border border-slate-300 rounded px-3 py-1.5 text-sm w-full text-slate-700">
-                    <option value="ALL">Todas las Clases</option>
-                    <option value="A">Clase A</option>
-                    <option value="B">Talla (B)</option>
-                    <option value="C">Clase C</option>
-                    <option value="D">Clase D (Combustible)</option>
-                </select>
+            <div class="chart-container">
+                <canvas id="chartCamaroneras"></canvas>
             </div>
-            <div class="flex gap-2">
-                <button onclick="setDefaultMonthFilter(true)" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded text-sm font-semibold transition" title="Filtrar al último mes en curso">
-                    <i class="fa-solid fa-calendar-day mr-1"></i> Mes Actual
-                </button>
-                <button onclick="resetFilters()" class="bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1.5 rounded text-sm font-semibold transition" title="Limpiar todos los filtros para ver todo el histórico">
-                    <i class="fa-solid fa-globe mr-1"></i> Ver Histórico Global
-                </button>
+        </div>
+
+        <div class="chart-card col-6">
+            <div class="chart-header">
+                <h3>Comparativa por Método Analítico y Turno</h3>
             </div>
-            <div class="ml-auto text-xs text-slate-600 self-center font-semibold bg-white px-3 py-1.5 rounded border border-slate-200" id="filter-summary">
-                Mostrando lotes...
+            <div class="chart-container">
+                <canvas id="chartMetodoTurno"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card col-6">
+            <div class="chart-header">
+                <h3>Dispersión: Gramaje vs. Resultado Residual</h3>
+            </div>
+            <div class="chart-container">
+                <canvas id="chartScatter"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card col-6">
+            <div class="chart-header">
+                <h3>Residual Promedio por Tipo de Logística y Certificación</h3>
+            </div>
+            <div class="chart-container">
+                <canvas id="chartLogistica"></canvas>
             </div>
         </div>
     </div>
 
-    <main class="p-6 max-w-7xl mx-auto">
-        
-        <!-- PESTAÑA 1: RENDIMIENTO INDUSTRIAL -->
-        <section id="tab1" class="tab-content active">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Rendimiento Industrial</p>
-                    <h3 class="text-2xl font-black text-slate-800 mt-1" id="kpi-rendimiento">0%</h3>
-                    <p class="text-xs text-slate-400 mt-1" id="kpi-rendimiento-sub">Proc / Recibido</p>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Libras Procesadas Totales</p>
-                    <h3 class="text-2xl font-black text-slate-800 mt-1" id="kpi-procesadas">0</h3>
-                    <p class="text-xs text-slate-400 mt-1" id="kpi-valor">Valor Liq: $0</p>
-                </div>
-            </div>
-            
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200">
-                    <h4 class="text-sm font-bold text-slate-700 mb-4">Flujo de Pérdida de Valor (Base Porcentual 100%)</h4>
-                    <div class="relative h-64"><canvas id="chartWaterfall"></canvas></div>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 flex flex-col items-center justify-center">
-                     <h4 class="text-sm font-bold text-slate-700 mb-4 w-full text-left">Distribución de Clases (Entero)</h4>
-                    <div class="relative h-64 w-full max-w-sm"><canvas id="chartPie"></canvas></div>
-                </div>
-            </div>
-        </section>
-
-        <!-- PESTAÑA 2: MATRIZ ORGANOLÉPTICA Y LOTES -->
-        <section id="tab2" class="tab-content">
-            <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden mb-6">
-                <div class="p-4 border-b border-slate-200">
-                    <h2 class="text-lg font-bold text-slate-800">MATRIZ DE CLASIFICACIÓN ORGANOLÉPTICA</h2>
-                    <p class="text-xs text-slate-500">Umbrales técnicos vs Clase Real (OMIPROD0016)</p>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full gerencial-table">
-                        <thead>
-                            <tr>
-                                <th>Condición (Real)</th>
-                                <th>% Fresco y Sano</th>
-                                <th>Sabores (TML/TL/TF)</th>
-                                <th>Manchas L. / F.</th>
-                                <th>Bact. Leve</th>
-                                <th>Volumen Actual Procesado</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tbody-matriz"></tbody>
-                    </table>
-                </div>
-            </div>
-            
-            <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-                <div class="p-4 border-b border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-800">MAPA DE CALOR POR LOTE, CAMARONERA Y PISCINA</h2>
-                        <p class="text-xs text-slate-500">Consolidado de calidad física (% Fresco y Sano), sabores en entero y desglose de branquias</p>
-                    </div>
-                    <div class="flex gap-2 w-full md:w-auto">
-                        <input type="text" id="searchCalor" onkeyup="filterCalorTable()" placeholder="Buscar Lote, Fecha o Proveedor..." class="border border-slate-300 rounded px-3 py-2 text-sm w-full">
-                        <button onclick="exportToCSV('table-calor', 'matriz_organoleptica_y_lotes.csv')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded text-sm font-bold transition whitespace-nowrap"><i class="fa-solid fa-download mr-2"></i>Exportar CSV</button>
-                    </div>
-                </div>
-                <div class="overflow-x-auto h-[550px]">
-                    <table class="w-full gerencial-table relative whitespace-nowrap" id="table-calor">
-                        <thead class="sticky top-0 shadow-sm z-10">
-                            <tr>
-                                <th>Lote</th>
-                                <th>Fecha Llegada</th>
-                                <th>Camaronera Oficial</th>
-                                <th>Piscina</th>
-                                <th>Libras Proc.</th>
-                                <th>Metabisulfito %</th>
-                                <th class="bg-teal-800 text-white" title="Porcentaje Fresco y Sano en Recepción">Fresco y Sano %</th>
-                                <th class="bg-emerald-800 text-white">Sabor Caract. %</th>
-                                <th class="bg-indigo-800 text-white" title="Total Sabor Combustible Entero % (CML + CL + CF + Otros)">Combustible %</th>
-                                <th class="bg-slate-700 text-white" title="Total Sabor Tierra Entero % (TML + TL + TF)">Tierra %</th>
-                                <th class="bg-slate-700 text-white" title="Total Choclo + Gallinaza + Mangle (Entero)">Otros Sabores %</th>
-                                <th>Mancha L/F %</th>
-                                <th>Bact. Leve %</th>
-                                <th class="bg-amber-700 text-white" title="Branquias Oscuras Muy Leves">Branq. BOML %</th>
-                                <th class="bg-amber-700 text-white" title="Branquias Oscuras Leves">Branq. BOL %</th>
-                                <th class="bg-amber-700 text-white" title="Branquias Oscuras Fuertes">Branq. BOF %</th>
-                                <th>% Clase A</th>
-                                <th>% Talla</th>
-                                <th>% Clase C</th>
-                                <th>% Clase D</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tbody-calor"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- PESTAÑA 3: RANKING GENERAL -->
-        <section id="tab3" class="tab-content">
-            <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-                <div class="p-4 border-b border-slate-200">
-                    <h2 class="text-lg font-bold text-slate-800 uppercase">Ranking Oficial de Camaroneras y Proveedores</h2>
-                    <p class="text-xs text-slate-500">Camaroneras homologadas, ordenadas por % Clase A y Volumen Procesado (sin registros vacíos)</p>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full gerencial-table">
-                        <thead>
-                            <tr>
-                                <th>Pos.</th>
-                                <th>Camaronera Oficial</th>
-                                <th>Lotes</th>
-                                <th>Libras Proc.</th>
-                                <th class="bg-teal-800 text-white">% Fresco y Sano</th>
-                                <th>% Clase A</th>
-                                <th>% Talla</th>
-                                <th>% Clase C</th>
-                                <th>% Clase D</th>
-                                <th>% Rechazo (Cola)</th>
-                                <th>Composición</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tbody-ranking"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- PESTAÑA 4: ANÁLISIS DE SABORES Y COMBUSTIBLE -->
-        <section id="tab4" class="tab-content">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 border-l-4 border-l-emerald-500">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Sabor Característico</p>
-                    <h3 class="text-2xl font-black text-emerald-600 mt-1" id="kpi-sab-caract">0%</h3>
-                    <p class="text-xs text-slate-500 font-medium mt-1" id="kpi-sab-caract-sub">0 lbs recibidas</p>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 border-l-4 border-l-indigo-600">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Sabor a Combustible</p>
-                    <h3 class="text-2xl font-black text-indigo-700 mt-1" id="kpi-sab-comb">0%</h3>
-                    <p class="text-xs text-rose-600 font-semibold mt-1" id="kpi-sab-comb-sub">0 lbs afectadas (0 lotes)</p>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 border-l-4 border-l-amber-500">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Sabor a Tierra Total</p>
-                    <h3 class="text-2xl font-black text-amber-600 mt-1" id="kpi-sab-tierra">0%</h3>
-                    <p class="text-xs text-slate-500 font-medium mt-1" id="kpi-sab-tierra-sub">0 lbs (TML + TL + TF)</p>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 border-l-4 border-l-rose-500">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Choclo / Mangle / Gallinaza</p>
-                    <h3 class="text-2xl font-black text-rose-600 mt-1" id="kpi-sab-otros">0%</h3>
-                    <p class="text-xs text-slate-500 font-medium mt-1" id="kpi-sab-otros-sub">0 lbs recibidas</p>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 flex flex-col">
-                    <h4 class="text-sm font-bold text-slate-700 mb-1">Distribución Global de Perfiles de Sabor (Sobre Libras Recibidas)</h4>
-                    <p class="text-xs text-slate-400 mb-4">Porcentaje y libraje total calculado sobre "Libras recibidas total"</p>
-                    <div class="relative h-72 w-full"><canvas id="chartSaboresPie"></canvas></div>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 flex flex-col">
-                    <h4 class="text-sm font-bold text-slate-700 mb-1">Top Camaroneras con Incidencia de Sabor a Combustible</h4>
-                    <p class="text-xs text-slate-400 mb-4">Porcentaje total de libras con sabor a combustible sobre libras recibidas por camaronera</p>
-                    <div class="relative h-72 w-full"><canvas id="chartCombustibleSeveridad"></canvas></div>
-                </div>
-            </div>
-
-            <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 mb-6">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
-                    <div>
-                        <h4 class="text-sm font-bold text-slate-700">Tendencia Temporal de Incidencia de Sabores Atípicos por Fecha</h4>
-                        <p class="text-xs text-slate-400">Eje X: Fecha de llegada a planta (validada) | Eje Y: % sobre Libras recibidas total del día</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <label class="text-xs font-bold text-slate-600">Vista de Tendencia:</label>
-                        <select id="trendModeSelect" onchange="renderDashboard()" class="border border-slate-300 rounded px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-50">
-                            <option value="ALL_DEFECTS">Todos los Sabores Atípicos (Combustible, Tierra, Choclo, Mangle, Gallinaza)</option>
-                            <option value="ONLY_FUEL">Solo Desglose Combustible (CML, CL, CF y Cola)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="relative h-72 w-full"><canvas id="chartSaboresTrend"></canvas></div>
-            </div>
-
-            <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-                <div class="p-4 border-b border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-800 uppercase">Ranking de Proveedores por Calidad de Sabor</h2>
-                        <p class="text-xs text-slate-500">Porcentajes calculados en función de las libras recibidas totales de cada camaronera homologada</p>
-                    </div>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full gerencial-table whitespace-nowrap">
-                        <thead>
-                            <tr>
-                                <th>Pos.</th>
-                                <th>Camaronera / Proveedor</th>
-                                <th>Lotes Eval.</th>
-                                <th>Libras Recibidas</th>
-                                <th>Lotes c/ Comb.</th>
-                                <th class="bg-teal-800">% Fresco y Sano</th>
-                                <th class="bg-emerald-800">% Sabor Caract.</th>
-                                <th class="bg-indigo-800">% Combustible Total</th>
-                                <th class="bg-indigo-700">% Comb. CML</th>
-                                <th class="bg-indigo-700">% Comb. CL</th>
-                                <th class="bg-indigo-900">% Comb. CF</th>
-                                <th class="bg-purple-800">% Comb. Cola</th>
-                                <th>% Tierra Total</th>
-                                <th>% Choclo</th>
-                                <th>% Mangle/Gallinaza</th>
-                                <th>Estado Sensorial</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tbody-ranking-sabores"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- PESTAÑA 5: TIEMPOS DE ESPERA FIFO EN PATIO Y CALIDAD DE RECEPCIÓN -->
-        <section id="tab5" class="tab-content">
-            <!-- Sub-barra de filtros operativos exclusivos de Recepción y Turnos -->
-            <div class="bg-white p-3.5 rounded-lg shadow-sm border border-slate-200 mb-6 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex flex-wrap items-center gap-4">
-                    <div class="flex items-center gap-2">
-                        <label class="text-xs font-bold text-slate-600 uppercase"><i class="fa-solid fa-clock mr-1 text-teal-600"></i> Turno Llegada:</label>
-                        <select id="filterTurnoRecep" onchange="renderDashboard()" class="border border-slate-300 rounded px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-50">
-                            <option value="ALL">Todos (Día y Noche)</option>
-                            <option value="DIA">Turno Día</option>
-                            <option value="NOCHE">Turno Noche</option>
-                        </select>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <label class="text-xs font-bold text-slate-600 uppercase"><i class="fa-solid fa-code-branch mr-1 text-indigo-600"></i> Flujo de Proceso:</label>
-                        <select id="filterFlujoRecep" onchange="renderDashboard()" class="border border-slate-300 rounded px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-50">
-                            <option value="ALL">Todos los Lotes</option>
-                            <option value="DIRECTO">Lotes Directos (1 Solo Turno)</option>
-                            <option value="FRACCIONADO">Lotes Fraccionados (Día + Noche)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="text-xs font-semibold text-teal-800 bg-teal-50 px-3 py-1.5 rounded-md border border-teal-200" id="recep-cruce-summary">
-                    Lotes exclusivos de INFROMACION RECEPCION.csv: 0
-                </div>
-            </div>
-
-            <!-- 4 Tarjetas KPI de Tiempos FIFO y Deterioro -->
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 border-l-4 border-l-teal-600">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Espera Ponderada FIFO</p>
-                    <h3 class="text-2xl font-black text-teal-700 mt-1" id="kpi-esp-ponderada">0.0 h</h3>
-                    <p class="text-xs text-slate-500 font-medium mt-1" id="kpi-esp-primer">1er Ingreso Convoy 1: 0.0 h</p>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 border-l-4 border-l-emerald-500">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Fresco y Sano (%)</p>
-                    <h3 class="text-2xl font-black text-emerald-600 mt-1" id="kpi-cal-fresco">0.0%</h3>
-                    <p class="text-xs text-slate-500 font-medium mt-1" id="kpi-cal-fresco-sub">Ponderado por libras muestreadas</p>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 border-l-4 border-l-amber-500">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Flácido + Cabeza Floja (%)</p>
-                    <h3 class="text-2xl font-black text-amber-600 mt-1" id="kpi-cal-flac-cf">0.0%</h3>
-                    <p class="text-xs text-slate-500 font-medium mt-1" id="kpi-cal-flac-cf-sub">Flácido: 0.0% | Cab. Floja: 0.0%</p>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 border-l-4 border-l-rose-600">
-                    <p class="text-xs text-slate-500 font-bold uppercase">Cab. Desprendida + Melanosis (%)</p>
-                    <h3 class="text-2xl font-black text-rose-600 mt-1" id="kpi-cal-cd-mel">0.0%</h3>
-                    <p class="text-xs text-slate-500 font-medium mt-1" id="kpi-cal-cd-mel-sub">Cab. Desp: 0.0% | Melanosis: 0.0%</p>
-                </div>
-            </div>
-
-            <!-- Gráficos Analíticos Fila 1 -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 flex flex-col">
-                    <h4 class="text-sm font-bold text-slate-700 mb-1">Deterioro Post-Cosecha por Rango de Espera FIFO</h4>
-                    <p class="text-xs text-slate-400 mb-4">Evolución ponderada de parámetros físicos (%) según exposición real por convoy (&lt;4h, 4-8h, 8-12h, &gt;12h)</p>
-                    <div class="relative h-80 w-full"><canvas id="chartEsperaRangos"></canvas></div>
-                </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 flex flex-col">
-                    <h4 class="text-sm font-bold text-slate-700 mb-1">Impacto de Programación: Lotes Directos vs. Fraccionados (Día/Noche)</h4>
-                    <p class="text-xs text-slate-400 mb-4" id="subtitulo-fraccionamiento">Comparativa de espera real FIFO y calidad física entre lotes procesados de corrido vs. partidos</p>
-                    <div class="relative h-80 w-full"><canvas id="chartFlujoTurnos"></canvas></div>
-                </div>
-            </div>
-
-            <!-- Gráfico Analítico Fila 2: Dispersión Espera FIFO vs % Fresco y Sano, Flácido y Cabeza Floja (Interactivo) -->
-            <div class="bg-slate-900 p-5 rounded-lg shadow-sm border border-slate-800 mb-6 text-white">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
-                    <div>
-                        <h4 class="text-base font-bold text-white uppercase tracking-wide">Espera FIFO (Horas) vs. % Fresco y Sano, Flácido y Cabeza Floja</h4>
-                        <p class="text-xs text-slate-400">
-                            <span class="text-teal-300 font-semibold"><i class="fa-solid fa-computer-mouse mr-1"></i>1 Clic</span> en un punto filtra ese lote en la tabla inferior &bull; 
-                            <span class="text-amber-300 font-semibold">Doble Clic</span> quita el filtro
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span id="scatter-selected-badge" class="hidden text-xs font-bold bg-sky-600 text-white px-2.5 py-1 rounded">
-                            Lote seleccionado: --
-                        </span>
-                        <div class="text-xs font-mono text-slate-300 bg-slate-800 px-3 py-1.5 rounded border border-slate-700" id="scatter-stats-summary">
-                            Pendientes: --
-                        </div>
-                    </div>
-                </div>
-                <div class="relative h-80 w-full"><canvas id="chartScatterFlacidez"></canvas></div>
-            </div>
-
-            <!-- TABLA: MONITOREO RECEPCIÓN FIFO Y DEFECTOS POR LOTE -->
-            <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden" id="panel-tabla-recep">
-                <div class="p-4 border-b border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-50/70">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-900 uppercase flex items-center gap-2">
-                            <i class="fa-solid fa-list-check text-blue-600"></i> Monitoreo Recepción FIFO y Defectos por Lote
-                        </h2>
-                        <p class="text-xs text-slate-500">Fuente exclusiva: INFROMACION RECEPCION.csv (cruce de defectos solo para lotes existentes en recepción)</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                        <div class="relative flex-1 md:w-72">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                            <input type="text" id="searchLoteRecep" onkeyup="filterRecepLoteTable()" placeholder="Buscar Lote, Camaronera o Piscina..." class="border border-slate-300 rounded-md pl-8 pr-3 py-1.5 text-sm w-full bg-white focus:outline-none focus:border-blue-500">
-                        </div>
-                        <button onclick="clearScatterSelection()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap">
-                            Limpiar Filtro Lote
-                        </button>
-                        <button onclick="exportToCSV('table-recep-lotes', 'monitoreo_recepcion_fifo_lotes.csv')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-md text-sm font-bold transition whitespace-nowrap">
-                            <i class="fa-solid fa-download mr-1.5"></i>Exportar CSV
-                        </button>
-                    </div>
-                </div>
-                <div class="overflow-x-auto max-h-[600px]">
-                    <table class="w-full gerencial-table relative whitespace-nowrap" id="table-recep-lotes">
-                        <thead class="sticky top-0 shadow-sm z-10">
-                            <tr>
-                                <th class="bg-slate-900">Lote</th>
-                                <th class="bg-slate-900">Proveedor / Camaronera</th>
-                                <th class="bg-slate-900">Piscina</th>
-                                <th class="bg-slate-900">Cosecha / Destino</th>
-                                <th class="bg-slate-900">Fecha Llegada</th>
-                                <th class="bg-slate-900">Hora Llegada</th>
-                                <th class="bg-slate-900">Hora Proceso / Desvío</th>
-                                <th class="bg-slate-900">Espera FIFO</th>
-                                <th class="bg-slate-900 text-right">Lbs Recibidas</th>
-                                <th class="bg-slate-900 text-right">Lbs Procesadas</th>
-                                <th class="bg-slate-900 text-right">Lbs Pendientes</th>
-                                <th class="bg-emerald-800 text-right">% Fresco y Sano</th>
-                                <th class="bg-amber-700 text-right">% Flácido</th>
-                                <th class="bg-amber-800 text-right">% Cab. Floja</th>
-                                <th class="bg-rose-800 text-right">% Cab. Desp.</th>
-                                <th class="bg-indigo-800 text-right">% Melanosis</th>
-                                <th class="bg-slate-700 text-right">% Mancha L/F</th>
-                                <th class="bg-slate-700 text-right">% Bact. Leve</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tbody-recep-lotes"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-    </main>
+    <!-- Tabla de Top Resultados / Alertas -->
+    <div class="table-card">
+        <h3>Registros con Mayor Concentración Residual (Top 25 según filtros)</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Fecha Análisis</th>
+                    <th>Lote</th>
+                    <th>Camaronera</th>
+                    <th>Piscina</th>
+                    <th>Placa</th>
+                    <th>Gramaje</th>
+                    <th>Método</th>
+                    <th>Turno</th>
+                    <th>Logística</th>
+                    <th>Resultado</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <tr><td colspan="11" class="status-msg">Esperando datos...</td></tr>
+            </tbody>
+        </table>
+    </div>
 
     <script>
-        window.addEventListener('error', function(e) {
-            let ind = document.getElementById('status-indicator');
-            if(ind) {
-                ind.textContent = "Error JS: " + e.message;
-                ind.className = "text-xs font-semibold px-3 py-1 bg-red-100 text-red-800 rounded-full";
-            }
-        });
+        // NOMBRE EXACTO DEL ARCHIVO CSV EN TU REPOSITORIO GITHUB
+        const CSV_FILENAME = 'OMICCMI0001_TblPlantaAnalisisDetalle_639318132920363610.csv';
 
-        function openTab(evt, tabName) {
-            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            document.getElementById(tabName).classList.add('active');
-            evt.currentTarget.classList.add('active');
-            renderDashboard(); 
-        }
-
-        let db = { 
-            liquidaciones: [], 
-            sabores: [], 
-            metabisulfito: [], 
-            branquias: [], 
-            recepcion: [], 
-            consolidado: [], 
-            soloRecepcion: [] // Arreglo 100% exclusivo para la Pestaña 5
-        };
+        let rawData = [];
         let charts = {};
-        let selectedScatterLote = null;
 
-        function parseNum(val) {
-            if (typeof val === 'number') return isNaN(val) ? 0 : val;
-            if (!val || val.toString().trim() === '') return 0;
-            let cleanVal = val.toString().replace(/,/g, '').replace(/%/g, '').replace(/"/g, '').trim();
-            return parseFloat(cleanVal) || 0;
-        }
-
-        function formatHorasMinutos(hrs) {
-            if (hrs === null || hrs === undefined || isNaN(hrs)) return "-";
-            let totalMins = Math.round(hrs * 60);
-            let h = Math.floor(totalMins / 60);
-            let m = totalMins % 60;
-            return `${h}h ${String(m).padStart(2, '0')}m`;
-        }
-
-        function formatTimeHHMM(dt) {
-            if (!dt || isNaN(dt.getTime())) return "-";
-            let hh = String(dt.getHours()).padStart(2, '0');
-            let mm = String(dt.getMinutes()).padStart(2, '0');
-            return `${hh}:${mm}`;
-        }
-
-        function isValidOperationalYear(year) {
-            return year >= 2024 && year <= 2027;
-        }
-
-        function extractDatesAndTimes(fechaRaw, horaRaw, preferUSFormat = false) {
-            let dates = [];
-            let times = [];
-
-            if (fechaRaw !== undefined && fechaRaw !== null && fechaRaw.toString().trim() !== '') {
-                let fStr = fechaRaw.toString().replace(/["']/g, '').trim();
-                if (fStr === '0' || fStr === '0.0') return { dates: [], times: [] };
-
-                if (!isNaN(fStr)) {
-                    let num = Number(fStr);
-                    if (num >= 44000 && num <= 47500) {
-                        let serial = Math.floor(num);
-                        let frac = num - serial;
-                        let utcMs = (serial - 25569) * 86400 * 1000;
-                        let tmp = new Date(utcMs);
-                        let y = tmp.getUTCFullYear();
-                        if (isValidOperationalYear(y)) {
-                            let base = new Date(y, tmp.getUTCMonth(), tmp.getUTCDate(), 0, 0, 0);
-                            dates.push(base);
-                            if (frac > 0.00001) {
-                                let secs = Math.round(frac * 86400);
-                                times.push({
-                                    h: Math.floor(secs / 3600),
-                                    m: Math.floor((secs % 3600) / 60),
-                                    s: secs % 60
-                                });
-                            }
-                        }
-                    }
-                } else {
-                    let matchesYMD = fStr.match(/\b(202[4-7])[\/\-](\d{1,2})[\/\-](\d{1,2})\b/g);
-                    if (matchesYMD) {
-                        matchesYMD.forEach(m => {
-                            let sep = m.includes('/') ? '/' : '-';
-                            let p = m.split(sep);
-                            let yyyy = parseInt(p[0], 10);
-                            let mm = parseInt(p[1], 10) - 1;
-                            let dd = parseInt(p[2], 10);
-                            if (isValidOperationalYear(yyyy) && mm >= 0 && mm <= 11 && dd >= 1 && dd <= 31) {
-                                let dObj = new Date(yyyy, mm, dd, 0, 0, 0);
-                                if (!isNaN(dObj.getTime())) dates.push(dObj);
-                            }
-                        });
-                    } else {
-                        let matchesSlash = fStr.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](202[4-7]|\d{2})/g);
-                        if (matchesSlash) {
-                            matchesSlash.forEach(m => {
-                                let sep = m.includes('/') ? '/' : '-';
-                                let p = m.split(sep);
-                                let part1 = parseInt(p[0], 10);
-                                let part2 = parseInt(p[1], 10);
-                                let yyyy = parseInt(p[2], 10);
-                                if (yyyy < 100) yyyy += 2000;
-
-                                if (!isValidOperationalYear(yyyy)) return;
-
-                                let dd, mm;
-                                if (part2 > 12 && part1 <= 12) {
-                                    mm = part1 - 1;
-                                    dd = part2;
-                                } else if (part1 > 12 && part2 <= 12) {
-                                    dd = part1;
-                                    mm = part2 - 1;
-                                } else if (preferUSFormat) {
-                                    mm = part1 - 1;
-                                    dd = part2;
-                                } else {
-                                    dd = part1;
-                                    mm = part2 - 1;
-                                }
-
-                                if (mm >= 0 && mm <= 11 && dd >= 1 && dd <= 31) {
-                                    let dObj = new Date(yyyy, mm, dd, 0, 0, 0);
-                                    if (!isNaN(dObj.getTime())) dates.push(dObj);
-                                }
-                            });
-                        }
-                    }
-
-                    let inlineTimes = fStr.match(/\d{1,2}:\d{2}(?::\d{2})?/g);
-                    if (inlineTimes && times.length === 0) {
-                        inlineTimes.forEach(t => {
-                            let tp = t.split(':');
-                            let hh = parseInt(tp[0], 10);
-                            let mi = parseInt(tp[1], 10);
-                            let ss = parseInt(tp[2], 10) || 0;
-                            if (hh >= 0 && hh <= 23 && mi >= 0 && mi <= 59) {
-                                times.push({ h: hh, m: mi, s: ss });
-                            }
-                        });
-                    }
-                }
-            }
-
-            if (horaRaw !== undefined && horaRaw !== null && horaRaw.toString().trim() !== '') {
-                let hStr = horaRaw.toString().replace(/["']/g, '').trim();
-                if (!isNaN(hStr)) {
-                    let frac = parseFloat(hStr);
-                    if (frac >= 1) frac = frac % 1;
-                    let totalSecs = Math.round(frac * 86400);
-                    times = [{
-                        h: Math.floor(totalSecs / 3600),
-                        m: Math.floor((totalSecs % 3600) / 60),
-                        s: totalSecs % 60
-                    }];
-                } else {
-                    let matchesTime = hStr.match(/\d{1,2}:\d{2}(?::\d{2})?/g);
-                    if (matchesTime) {
-                        times = matchesTime.map(t => {
-                            let tp = t.split(':');
-                            return { h: parseInt(tp[0], 10) || 0, m: parseInt(tp[1], 10) || 0, s: parseInt(tp[2], 10) || 0 };
-                        });
-                    }
-                }
-            }
-
-            return { dates, times };
-        }
-
-        function buildConsolidatedTimestamp(fechaRaw, horaRaw, preferUSFormat = false) {
-            let { dates, times } = extractDatesAndTimes(fechaRaw, horaRaw, preferUSFormat);
-            if (dates.length === 0) return null;
-
-            let dt = new Date(dates[0].getTime());
-            if (times.length > 0) {
-                dt.setHours(times[0].h, times[0].m, times[0].s || 0, 0);
-            }
-            return dt;
-        }
-
-        function parseFechaLlegada(str, preferUSFormat = false) {
-            if (!str) return { iso: "", display: "-", dateObj: null };
-            let dt = buildConsolidatedTimestamp(str, null, preferUSFormat);
-            if (dt && !isNaN(dt.getTime()) && isValidOperationalYear(dt.getFullYear())) {
-                let yyyy = dt.getFullYear();
-                let mm = String(dt.getMonth() + 1).padStart(2, '0');
-                let dd = String(dt.getDate()).padStart(2, '0');
-                return { iso: `${yyyy}-${mm}-${dd}`, display: `${dd}/${mm}/${yyyy}`, dateObj: dt };
-            }
-            return { iso: "", display: "-", dateObj: null };
-        }
-
-        function detectUSDateFormat(rows, keys) {
-            let usEvidence = 0;
-            let latamEvidence = 0;
-            for (let i = 0; i < Math.min(rows.length, 150); i++) {
-                let val = getVal(rows[i], keys);
-                if (!val) continue;
-                let m = val.toString().match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](202[4-7])/);
-                if (m) {
-                    let p1 = parseInt(m[1], 10);
-                    let p2 = parseInt(m[2], 10);
-                    if (p2 > 12 && p1 <= 12) usEvidence++;
-                    if (p1 > 12 && p2 <= 12) latamEvidence++;
-                }
-            }
-            return usEvidence > latamEvidence;
-        }
-
-        function alignProcessChronology(dtProcesoRaw, dtReferencia) {
-            if (!dtProcesoRaw || !dtReferencia) return dtProcesoRaw;
-            let dt = new Date(dtProcesoRaw.getTime());
-            let diffHrs = (dt.getTime() - dtReferencia.getTime()) / 3600000;
-
-            let safetyDays = 0;
-            while (diffHrs < -1 && safetyDays < 3) {
-                dt.setDate(dt.getDate() + 1);
-                diffHrs = (dt.getTime() - dtReferencia.getTime()) / 3600000;
-                safetyDays++;
-            }
-            if (diffHrs < -1 || diffHrs > 120) return null;
-            return dt;
-        }
-
-        function calcLinearTrend(points, maxX) {
-            if (!points || points.length < 2) return {};
-            let n = points.length;
-            let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
-            points.forEach(p => {
-                sumX += p.x;
-                sumY += p.y;
-                sumXY += p.x * p.y;
-                sumXX += p.x * p.x;
-            });
-            let denom = (n * sumXX - sumX * sumX);
-            if (denom === 0) return {};
-            let m = (n * sumXY - sumX * sumY) / denom;
-            let b = (sumY - m * sumX) / n;
-
-            let minX = Math.min(...points.map(p => p.x));
-            let endX = Math.max(maxX, Math.max(...points.map(p => p.x)));
-            let yStart = Math.max(0, m * minX + b);
-            let yEnd = Math.max(0, m * endX + b);
-
-            return {
-                slope: m,
-                intercept: b,
-                linePoints: [
-                    { x: +(minX.toFixed(2)), y: +(yStart.toFixed(2)) },
-                    { x: +(endX.toFixed(2)), y: +(yEnd.toFixed(2)) }
-                ]
-            };
-        }
-
-        function getVal(row, possibleKeys) {
-            if (!Array.isArray(possibleKeys)) possibleKeys = [possibleKeys];
-            for (let k in row) {
-                let cleanKey = k.replace(/[\uFEFF\u200B\u200C\u200D\u2028\u2029\"\'\\]/g, '').trim().toLowerCase();
-                for (let pk of possibleKeys) {
-                    if (cleanKey === pk.toLowerCase()) return row[k];
-                }
-            }
-            return undefined;
-        }
-
-function normalizeCamaroneraName(name) {
-            if (!name) return "Desconocida";
-            let clean = name.replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
-            if (!clean || clean === '-' || clean === '0' || clean.toUpperCase() === 'N/A' || clean.toUpperCase() === 'CAMARONERA') {
-                return "Desconocida";
-            }
-
-            let u = clean.toUpperCase()
-                .replace(/\bS\s+A\s+S\b/g, 'SAS')
-                .replace(/\bS\s+A\b/g, 'SA')
-                .replace(/\bC\s+A\b/g, 'CA')
-                .replace(/\bCIA\s+LTDA\b/g, 'CIA LTDA')
-                .replace(/\bC\s+LTDA\b/g, 'CIA LTDA')
-                .replace(/\bSOCIEDAD\s+ANONIMA\b/g, 'SA');
-
-            // 1. OMARSA / Genéricos
-            if (u.startsWith("OPERADORA Y PROCESADORA DE PRODUCTOS MARINOS")) {
-                return "OPERADORA Y PROCESADORA DE PRODUCTOS MARINOS OMARSA S.A.";
-            }
-
-            // 2. ISLACHUP / INCAMGOLD (incluye lotes pegados tipo ISLACHUP_1-INCAMGOL, ISLACHUP_P4009, etc.)
-            if (u.includes("ISLACHUP") || u.includes("INCAMGOLD") || u.includes("INCAMGO") || u.includes("INCAMG") || u.includes("CHUPADORES")) {
-                return "CAMARONERA DE LA ISLA CHUPADORES ISLACHUP S.A.";
-            }
-
-            // 3. Fincas Propias (Puna, Puerto Inca, Taura, Cachugran, Chongón)
-            if (/^PUERTO\s*INCA\s*1$/.test(u) || u === "PUERTO INCA") return "Puerto Inca 1";
-            if (/^PUERTO\s*INCA\s*2$/.test(u)) return "Puerto Inca 2";
-            if (/^PUERTO\s*INCA\s*3$/.test(u)) return "Puerto Inca 3";
-            if (/^PUERTO\s*INCA\s*4$/.test(u)) return "Puerto Inca 4";
-            if (u === "PUNA 2" || u === "PUNA DOS") return "Puna 2";
-            if (u === "PUNA" || u === "CAMARONERA PUNA") return "Puna";
-            if (u === "TAURA 1") return "Taura 1";
-            if (u.startsWith("TAURA 4")) return "Taura 4";
-            if (u === "TAURA") return "Taura";
-            if (u === "CACHUGRAN" || u === "CAMARONERA CACHUGRAN") return "Camaronera Cachugran";
-            if (u === "CHONGON" || u === "CAMARONERA CHONGON") return "Camaronera Chongón";
-
-            // 4. Unificación de Proveedores y Camaroneras
-            if (u === "ACHIBROS" || u === "ACHIBROS SA") return "ACHIBROS S.A.";
-            if (u.includes("ALGARROBOCORP")) return "CAMARONERA ALGARROBOCORP S.A.";
-            if (u === "ARMATECSA" || u === "ARMATECSA SA") return "ARMATECSA S.A.";
-            if (u.startsWith("BELLITEC")) return "BELLITEC S.A.";
-            if (u === "BOSELICORP" || u === "BOSELICORP SA") return "BOSELICORP S.A.";
-            if (u === "BOULUSCORP" || u === "BOULUSCORP SA") return "BOULUSCORP S.A.";
-            if (u.startsWith("CAHUSA")) return "CAHUSA CAMARONERA HUACAS S.A.";
-            if (u === "CALIMMO" || u === "CALIMMO SA") return "CALIMMO S.A.";
-            if (u.includes("CAMAJOSE") || u.includes("SAN JOSE")) return "CAMARONERA SAN JOSE CAMAJOSE S.A.";
-            if (u.includes("DELI")) return "CAMARONERA DELI S.A.";
-            if (u.includes("CAMANMOR")) return "CAMARONERA CAMANMOR S.A.";
-            if (u.includes("CAMOLIM") || u.includes("OLIMPIA")) return "CAMARONERA OLIMPIA CAMOLIM S.A.";
-            if (u.includes("PINGUIMAR") || u.includes("PINGUINOS DEL MAR")) return "CAMARONERA PINGUINOS DEL MAR PINGUIMAR S.A.";
-            if (u.includes("ECUASUPRA") || u.includes("SUPRACAMARON")) return "CAMARONERA SUPRACAMARON ECUADOR ECUASUPRA S.A.";
-            if (u.includes("WIJUGA")) return "CAMARONERA Y AGRICOLA WIJUGA S.A.";
-            if (u === "CASUR" || u === "CASUR SA") return "CASUR S.A.";
-            if (u === "LANEC" || u === "LANEC SA" || u === "CORP LANEC" || u === "CORPORACION LANEC SA") return "CORPORACION LANEC S.A.";
-            if (u === "COSTACAMARON" || u.includes("COSTACAMARON GROUP")) return "COSTACAMARON GROUP CCG S.A.S.";
-            if (u === "CYBERNIUS" || u === "CYBERNIUS SA") return "CYBERNIUS S.A.";
-            if (u === "DISTRISODA" || u === "DISTRISODA SA") return "DISTRISODA S.A.";
-            if (u === "ENGUNGAMAR" || u === "ENGUNGAMAR SA") return "ENGUNGAMAR S.A.";
-            if (u === "ESCALANTE" || u === "CAM ESCALANTE") return "CAMARONERA ESCALANTE";
-            if (u.startsWith("ESTDICONST")) return "ESTDICONST S.A.";
-            if (u.startsWith("GREENTRAILCORP")) return "GREENTRAILCORP S.A.";
-            if (u.startsWith("ISCA ISLA")) return "ISCA ISLA CAMARONERA C.A.";
-            if (u.startsWith("KLEVER YAVANNY RUIZ") || u.startsWith("KLEVER YOVANNY RUIZ")) return "KLEVER YOVANNY RUIZ CABRERA";
-            if (u === "LIMBOMAR" || u === "LIMBOMAR SA") return "LIMBOMAR S.A.";
-            if (u === "MALSA" || u === "PISCICOLA MALSA" || u.includes("PISCICOLA MALECON")) return "PISCICOLA MALECON S.A. MALSA";
-            if (u === "NICOLLE PRIETO" || u.startsWith("PRIETO MOLINA NICOLLE")) return "PRIETO MOLINA NICOLLE CAROLINA";
-            if (u === "PANTRUSKO" || u === "PANTRUSKO SA") return "PANTRUSKO S.A.";
-            if (u.includes("MARYCIELO")) return "PESQUERA MARYCIELO CIA. LTDA.";
-            if (u === "PRODUMAR" || u === "PRODUMAR SA") return "PRODUMAR S.A.";
-            if (u === "ROLESA" || u === "CAMARONES ROLESA SA") return "CAMARONES ROLESA S.A.";
-            if (u === "SANTA PRISCILA" || u === "SANTA PRISCILA SA" || u === "INDUSTRIAL PESQUERA SANTA PRISCILA SA") {
-                return "INDUSTRIAL PESQUERA SANTA PRISCILA S.A.";
-            }
-            if (u === "SATUKIN" || u === "SATUKIN SA") return "SATUKIN S.A.";
-            if (u.includes("SEMBRIOS BELLA MAR") || u.includes("SAMBELMAR")) return "SEMBRIOS BELLA MAR S.A. SAMBELMAR";
-            if (u.startsWith("VITAPRO") || u === "VATAPRO") return "VITAPRO ECUADOR CIA. LTDA.";
-            if (u.startsWith("YASIMCORP")) return "YASIMCORP S.A.";
-
-            return u
-                .replace(/\bSA\b/g, 'S.A.')
-                .replace(/\bCA\b/g, 'C.A.')
-                .replace(/\bCIA LTDA\b/g, 'CIA. LTDA.');
-        }
-
-        function resolveCamaronera(camPrimary, pisPrimary, camSecondary, pisSecondary) {
-            let finalPis = (pisPrimary || pisSecondary || "").toString().trim().toUpperCase().replace(/-/g, '');
-            let genericName = "OPERADORA Y PROCESADORA DE PRODUCTOS MARINOS";
-
-            let rawCam = "Desconocida";
-            if (camPrimary && camPrimary.trim() !== "" && !camPrimary.toUpperCase().includes(genericName)) {
-                rawCam = camPrimary.trim();
-            } else if (camSecondary && camSecondary.trim() !== "" && !camSecondary.toUpperCase().includes(genericName)) {
-                rawCam = camSecondary.trim();
-            } else if (camPrimary && camPrimary.trim() !== "") {
-                rawCam = camPrimary.trim();
-            } else if (camSecondary && camSecondary.trim() !== "") {
-                rawCam = camSecondary.trim();
-            }
-
-            let finalCam = normalizeCamaroneraName(rawCam);
-            let camUpper = finalCam.toUpperCase();
-
-            if (camUpper === "CAMARONERA PUNA" || camUpper.includes("CAMARONERA PUNA") || camUpper === "PUNA") {
-                if (finalPis.startsWith("PU") && finalPis.length >= 3) {
-                    let numInca = finalPis.charAt(2);
-                    if (["1", "2", "3", "4"].includes(numInca)) {
-                        return "Puerto Inca " + numInca;
-                    }
-                }
-                if (finalPis.startsWith("PD")) {
-                    return "Puna 2";
-                }
-                return "Puna";
-            }
-
-            return finalCam;
-        }
-
-        document.getElementById('fileInput').addEventListener('change', function(e) {
-            let files = e.target.files;
-            let loaded = 0;
-            if(files.length === 0) return;
-            document.getElementById('status-indicator').textContent = "Cargando archivos...";
-
-            Array.from(files).forEach(file => {
-                Papa.parse(file, {
-                    header: true, 
-                    delimiter: "",
-                    dynamicTyping: false, 
-                    skipEmptyLines: true,
-                    complete: function(results) {
-                        let name = file.name.toLowerCase();
-                        if(name.includes('omiprod')) db.liquidaciones = results.data;
-                        else if(name.includes('sabor')) db.sabores = results.data;
-                        else if(name.includes('metabisulfito')) db.metabisulfito = results.data;
-                        else if(name.includes('branquia')) db.branquias = results.data;
-                        else if(name.includes('recepcion')) db.recepcion = results.data;
-                        
-                        loaded++;
-                        if(loaded === files.length) checkAndProcess();
-                    }
-                });
-            });
+        // Inicializar al cargar la página
+        window.addEventListener('DOMContentLoaded', () => {
+            loadCSVFromRepo();
+            document.getElementById('csvFileInput').addEventListener('change', handleManualFile);
+            ['filterStartDate', 'filterEndDate', 'filterMetodo', 'filterCamaronera', 'filterTurno', 'filterLogistica', 'limitThreshold']
+                .forEach(id => document.getElementById(id).addEventListener('change', applyFilters));
         });
 
-        async function fetchInitialData() {
-            try {
-                document.getElementById('status-indicator').textContent = "Buscando datos en repositorio...";
-                const files = [
-                    { key: 'liquidaciones', paths: ['./OMIPROD0016_tblControlDeLotesTmp.csv'], optional: false },
-                    { key: 'sabores', paths: ['./Sabor_Desglosado_Validado.csv'], optional: false },
-                    { key: 'metabisulfito', paths: ['./Metabisulfito_Validado.csv'], optional: false },
-                    { key: 'branquias', paths: ['./Reporte_Branquias_Oscuras.csv'], optional: false },
-                    { key: 'recepcion', paths: ['./INFROMACION RECEPCION.csv', './INFORMACION RECEPCION.csv'], optional: true }
-                ];
-                
-                let allRequiredLoaded = true;
-                for (let f of files) {
-                    let loadedThis = false;
-                    for (let p of f.paths) {
-                        try {
-                            let res = await fetch(p + '?v=' + Date.now());
-                            if (res.ok) {
-                                let text = await res.text();
-                                let parsed = Papa.parse(text, { header: true, delimiter: "", dynamicTyping: false, skipEmptyLines: true });
-                                db[f.key] = parsed.data;
-                                loadedThis = true;
-                                break;
-                            }
-                        } catch (innerErr) {}
-                    }
-                    if (!loadedThis && !f.optional) {
-                        allRequiredLoaded = false;
-                        break;
-                    }
+        // Cargar CSV automáticamente desde GitHub Pages
+        function loadCSVFromRepo() {
+            Papa.parse(CSV_FILENAME, {
+                download: true,
+                header: true,
+                delimiter: ";",
+                skipEmptyLines: true,
+                encoding: "UTF-8",
+                complete: function(results) {
+                    processParsedData(results.data, `Archivo conectado: ${CSV_FILENAME}`);
+                },
+                error: function(err) {
+                    document.getElementById('subtitleInfo').textContent = 
+                        `No se encontró '${CSV_FILENAME}' en el repositorio. Usa el botón superior para cargar tu CSV.`;
                 }
-                
-                if (allRequiredLoaded) {
-                    checkAndProcess();
-                } else {
-                    document.getElementById('status-indicator').textContent = "Faltan CSVs en servidor. Cárgalos localmente.";
-                    document.getElementById('status-indicator').className = "text-xs font-semibold px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full";
+            });
+        }
+
+        // Cargar CSV manualmente desde la PC
+        function handleManualFile(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            Papa.parse(file, {
+                header: true,
+                delimiter: ";",
+                skipEmptyLines: true,
+                encoding: "UTF-8",
+                complete: function(results) {
+                    processParsedData(results.data, `Archivo cargado localmente: ${file.name}`);
                 }
-            } catch (e) {
-                console.error(e);
-                document.getElementById('status-indicator').textContent = "Carga los CSVs manualmente";
-                document.getElementById('status-indicator').className = "text-xs font-semibold px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full";
+            });
+        }
+
+        // Parsear fechas en formato DD/MM/YYYY HH:mm o YYYY-MM-DD
+        function parseCustomDate(dateStr) {
+            if (!dateStr) return null;
+            const clean = dateStr.trim();
+            const matchDMY = clean.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+            if (matchDMY) {
+                const [, d, m, y, hh = 0, mm = 0, ss = 0] = matchDMY;
+                return new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss));
+            }
+            const parsed = new Date(clean);
+            return isNaN(parsed.getTime()) ? null : parsed;
+        }
+
+        function toISODateString(dateObj) {
+            if (!dateObj) return '';
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // Limpiar y normalizar columnas
+        function processParsedData(data, sourceLabel) {
+            rawData = data.map(row => {
+                const resVal = parseFloat(String(row['Resultado'] || '').replace(',', '.'));
+                const gramVal = parseFloat(String(row['Gramaje'] || '0').replace(',', '.'));
+                
+                const fechaAnalisis = parseCustomDate(row['Fecha y hora del análisis']) || parseCustomDate(row['Fecha y hora de creación']);
+                const fechaCreacion = parseCustomDate(row['Fecha y hora de creación']);
+
+                let tatMinutes = null;
+                if (fechaAnalisis && fechaCreacion) {
+                    const diff = Math.abs(fechaAnalisis - fechaCreacion) / 60000;
+                    if (diff < 1440) tatMinutes = diff;
+                }
+
+                return {
+                    lote: (row['Lote'] || '').trim(),
+                    placa: (row['Placa'] || '').trim(),
+                    resultado: isNaN(resVal) ? null : resVal,
+                    gramaje: isNaN(gramVal) ? 0 : gramVal,
+                    camaronera: (row['Nombre de camaronera'] || 'Sin especificar').trim(),
+                    piscina: (row['Piscina'] || '-').trim(),
+                    logistica: (row['Tipo de logística de pesca'] || 'Sin especificar').trim(),
+                    turno: (row['TurnoEnum'] || 'Sin especificar').trim(),
+                    certificacion: (row['Certificación'] || 'Sin especificar').trim(),
+                    metodo: (row['Método'] || 'Sin especificar').trim(),
+                    tipoResultado: (row['Tipos de resultado'] || '').trim(),
+                    fechaAnalisis: fechaAnalisis,
+                    fechaISO: toISODateString(fechaAnalisis),
+                    fechaTexto: (row['Fecha y hora del análisis'] || row['Fecha y hora de creación'] || '').trim(),
+                    tat: tatMinutes
+                };
+            }).filter(item => item.resultado !== null);
+
+            document.getElementById('subtitleInfo').textContent = `${sourceLabel} | ${rawData.length} registros válidos`;
+            populateFilterDropdowns();
+            applyFilters();
+        }
+
+        function populateFilterDropdowns() {
+            fillSelect('filterMetodo', [...new Set(rawData.map(d => d.metodo))].sort());
+            fillSelect('filterCamaronera', [...new Set(rawData.map(d => d.camaronera))].sort());
+            fillSelect('filterTurno', [...new Set(rawData.map(d => d.turno))].sort());
+            fillSelect('filterLogistica', [...new Set(rawData.map(d => d.logistica))].sort());
+
+            const dates = rawData.map(d => d.fechaISO).filter(Boolean).sort();
+            if (dates.length > 0) {
+                document.getElementById('filterStartDate').value = dates[0];
+                document.getElementById('filterEndDate').value = dates[dates.length - 1];
             }
         }
 
-        function checkAndProcess() {
-            let missing = [];
-            if (!db.liquidaciones || db.liquidaciones.length === 0) missing.push("OMIPROD");
-            if (!db.sabores || db.sabores.length === 0) missing.push("Sabores");
-            if (!db.metabisulfito || db.metabisulfito.length === 0) missing.push("Metabisulfito");
-            if (!db.branquias || db.branquias.length === 0) missing.push("Branquias Oscuras");
-
-            if (missing.length > 0) {
-                document.getElementById('status-indicator').textContent = "Faltan: " + missing.join(", ");
-                document.getElementById('status-indicator').className = "text-xs font-semibold px-3 py-1 bg-red-100 text-red-800 rounded-full";
-                return;
-            }
-            initProcesamiento();
-        }
-
-        function setDefaultMonthFilter(triggerRender = false) {
-            let validDates = db.consolidado
-                .map(d => d.Fecha_ISO)
-                .filter(iso => iso && iso.length === 10)
-                .sort();
-
-            if (validDates.length > 0) {
-                let latestIso = validDates[validDates.length - 1];
-                let yearMonth = latestIso.substring(0, 7);
-                let parts = yearMonth.split('-');
-                let y = parseInt(parts[0], 10);
-                let m = parseInt(parts[1], 10);
-                let lastDay = new Date(y, m, 0).getDate();
-
-                document.getElementById('filterFechaDesde').value = `${yearMonth}-01`;
-                document.getElementById('filterFechaHasta').value = `${yearMonth}-${String(lastDay).padStart(2, '0')}`;
-            }
-            if (triggerRender) renderDashboard();
-        }
-
-        function initProcesamiento() {
-            try {
-                document.getElementById('status-indicator').textContent = "Procesando Datos FIFO...";
-                document.getElementById('status-indicator').className = "text-xs font-semibold px-3 py-1 bg-blue-100 text-blue-800 rounded-full";
-                
-                let lotesMap = new Map();
-                let camaronerasSet = new Set();
-
-                const createEmptyLote = (lote) => ({
-                    Lote: lote,
-                    Fecha_ISO: "",
-                    Fecha_Display: "-",
-                    Tipo_MP: "",
-                    Camaronera_Original_Omi: "",
-                    Piscina_Omi: "",
-                    Camaronera_Oficial: "Desconocida",
-                    Piscina: "",
-                    Libras_Recibidas: 0,
-                    Libras_Recibidas_Sabores: 0,
-                    Libras_Procesadas: 0,
-                    Basura: 0,
-                    Rechazo: 0,
-                    Gramaje_OC: 0,
-                    Valor_Total: 0,
-                    Clases: { A: 0, B: 0, C: 0, D: 0, RECHAZO: 0 },
-                    Sabor_Caract: 0,
-                    Sabor_Caract_Cola: 0,
-                    TML: 0, TL: 0, TF: 0,
-                    CML: 0, CL: 0, TF_C: 0, CF: 0,
-                    Comb_Cola: 0,
-                    Choclo_Total: 0,
-                    Gallinaza_Total: 0,
-                    Mangle_Total: 0,
-                    Otros_Sabores: 0,
-                    BOML: 0, BOL: 0, BOF: 0,
-                    Has_Meta: false,
-                    Lbs_Muestreadas_Meta: 0,
-                    Perc_Fresco: 0,
-                    Perc_Meta: 0,
-                    Perc_Flacido: 0,
-                    Perc_Cab_Floja: 0,
-                    Perc_Cab_Desp: 0,
-                    Perc_Melanosis: 0,
-                    Mancha_Leve: 0,
-                    Mancha_Fuerte: 0,
-                    Bact_Leve: 0
-                });
-
-                // 1. OMIPROD (Pestañas 1 a 4)
-                db.liquidaciones.forEach(row => {
-                    let loteRaw = getVal(row, ['Lote', 'lote']);
-                    if (loteRaw === undefined) return;
-                    let lote = loteRaw.toString().trim();
-                    if(!lote) return;
-                    
-                    if(!lotesMap.has(lote)) {
-                        let lObj = createEmptyLote(lote);
-                        lObj.Camaronera_Original_Omi = (getVal(row, ['Camaronera']) || "").trim();
-                        lObj.Piscina_Omi = (getVal(row, ['Piscina']) || "").trim();
-                        lObj.Libras_Recibidas = parseNum(getVal(row, ['Libras Recibidas']));
-                        lObj.Libras_Procesadas = parseNum(getVal(row, ['Libras Procesadas']));
-                        lObj.Basura = parseNum(getVal(row, ['Basura']));
-                        lObj.Rechazo = parseNum(getVal(row, ['Rechazo']));
-                        lObj.Gramaje_OC = parseNum(getVal(row, ['Gramaje OC']));
-                        lotesMap.set(lote, lObj);
-                    }
-                    let l = lotesMap.get(lote);
-                    l.Valor_Total += parseNum(getVal(row, ['Valor Total $']));
-                    
-                    let librasFilas = parseNum(getVal(row, ['Libras Totales']));
-                    let claseStr = (getVal(row, ['Clase']) || "").toString().toUpperCase().trim();
-                    let mpLiquidar = (getVal(row, ['Materia Prima a liquidar']) || "").toString().toUpperCase().trim();
-                    
-                    if(mpLiquidar.includes('RECHAZO') || mpLiquidar.includes('COLA')) {
-                        l.Clases.RECHAZO += librasFilas;
-                    } else if(claseStr === 'A') l.Clases.A += librasFilas;
-                    else if(claseStr === 'B') l.Clases.B += librasFilas;
-                    else if(claseStr === 'C') l.Clases.C += librasFilas;
-                    else if(claseStr === 'D') l.Clases.D += librasFilas;
-                });
-
-                // 2. METABISULFITO_VALIDADO (Índice maestro de Calidad Física %)
-                let isMetaUS = detectUSDateFormat(db.metabisulfito, ['Fecha de llegada', 'Fecha de lleg']);
-                let metaTemp = {};
-                db.metabisulfito.forEach(row => {
-                    let lote = (getVal(row, ['Lote']) || '').toString().trim();
-                    if(!lote) return;
-                    if(!metaTemp[lote]) {
-                        metaTemp[lote] = { 
-                            totalLbs: 0, frescoSuma: 0, metaSuma: 0, 
-                            flacidoSuma: 0, cabFlojaSuma: 0, cabDespSuma: 0, melanosisSuma: 0,
-                            manchaL: 0, manchaF: 0, bactL: 0,
-                            camaronera: (getVal(row, ['Camaronera']) || '').trim(),
-                            piscina: (getVal(row, ['Piscina']) || '').trim(),
-                            fechaLleg: getVal(row, ['Fecha de llegada', 'Fecha de lleg'])
-                        };
-                    }
-                    
-                    let lbs = parseNum(getVal(row, ['Libras recibidas', 'Libras recibida']));
-                    if (lbs <= 0) lbs = 1;
-
-                    let pctFresco = parseNum(getVal(row, ['E. fresco y sano (%)']));
-                    let pctMeta   = parseNum(getVal(row, ['Porcentaje de metabisulfito', 'Porcentaje de metabisulfito (%)']));
-                    let pctFlac   = parseNum(getVal(row, ['E. flacido (%)', 'E. flácido (%)']));
-                    let pctCabFl  = parseNum(getVal(row, ['E. cabeza floja (%)']));
-                    let pctCabDe  = parseNum(getVal(row, ['E. cabeza desprendida (%)']));
-                    let pctMel    = parseNum(getVal(row, ['E. melanosis (%)']));
-                    let pctManL   = parseNum(getVal(row, ['E. mancha leve (%)']));
-                    let pctManF   = parseNum(getVal(row, ['E. mancha fuerte (%)']));
-                    let pctBactL  = parseNum(getVal(row, ['E. hongo/bacteria leve (%)', 'E. hongo/bact (%)']));
-
-                    metaTemp[lote].totalLbs += lbs;
-                    metaTemp[lote].frescoSuma += pctFresco * lbs;
-                    metaTemp[lote].metaSuma += pctMeta * lbs;
-                    metaTemp[lote].flacidoSuma += pctFlac * lbs;
-                    metaTemp[lote].cabFlojaSuma += pctCabFl * lbs;
-                    metaTemp[lote].cabDespSuma += pctCabDe * lbs;
-                    metaTemp[lote].melanosisSuma += pctMel * lbs;
-                    metaTemp[lote].manchaL += pctManL * lbs;
-                    metaTemp[lote].manchaF += pctManF * lbs;
-                    metaTemp[lote].bactL += pctBactL * lbs;
-                });
-
-                // 3. SABORES
-                let isSaboresUS = detectUSDateFormat(db.sabores, ['Fecha llegada a planta', 'Fecha llegada']);
-                db.sabores.forEach(row => {
-                    let lote = (getVal(row, ['Lote']) || '').toString().trim();
-                    if(lotesMap.has(lote)) {
-                        let l = lotesMap.get(lote);
-                        let pisSab = (getVal(row, ['Piscina']) || "").trim();
-                        let camSab = (getVal(row, ['Camaronera']) || "").trim();
-                        
-                        let fechaRaw = getVal(row, ['Fecha llegada a planta', 'Fecha llegada']);
-                        let parsedF = parseFechaLlegada(fechaRaw, isSaboresUS);
-                        if (parsedF.iso) {
-                            l.Fecha_ISO = parsedF.iso;
-                            l.Fecha_Display = parsedF.display;
-                        }
-
-                        let lbsRecSab = parseNum(getVal(row, ['Libras recibidas total']));
-                        l.Libras_Recibidas_Sabores = lbsRecSab > 0 ? lbsRecSab : l.Libras_Recibidas;
-
-                        l.Tipo_MP = (getVal(row, ['Tipo de materia prima']) || "").trim();
-                        l.Proveedor = (getVal(row, ['Proveedor']) || "Desconocido").trim();
-                        l.Piscina = pisSab || l.Piscina_Omi;
-                        
-                        l.Camaronera_Oficial = resolveCamaronera(camSab, pisSab, l.Camaronera_Original_Omi, l.Piscina_Omi);
-                        if (l.Camaronera_Oficial !== "Desconocida") camaronerasSet.add(l.Camaronera_Oficial);
-                        
-                        l.Sabor_Caract = parseNum(getVal(row, ['Sabor caracteristico %']));
-                        l.Sabor_Caract_Cola = parseNum(getVal(row, ['Sabor caracteristico cola %']));
-                        
-                        l.TML = parseNum(getVal(row, ['Sabor tierra entero muy leve %']));
-                        l.TL = parseNum(getVal(row, ['Sabor tierra entero leve %']));
-                        l.TF = parseNum(getVal(row, ['Sabor tierra entero fuerte %']));
-                        
-                        let otML = parseNum(getVal(row, ['Sabor otros entero muy leve %']));
-                        let otL  = parseNum(getVal(row, ['Sabor otros entero leve %']));
-                        let otF  = parseNum(getVal(row, ['Sabor otros entero fuerte %']));
-
-                        l.CML = parseNum(getVal(row, ['Sabor combustible entero muy leve %'])) + otML;
-                        l.CL  = parseNum(getVal(row, ['Sabor combustible entero leve %'])) + otL;
-                        l.CF  = parseNum(getVal(row, ['Sabor combustible entero fuerte %'])) + otF;
-
-                        let ccf  = parseNum(getVal(row, ['Sabor combustible cola fuerte %']));
-                        let ccl  = parseNum(getVal(row, ['Sabor combustible cola leve %']));
-                        let ccml = parseNum(getVal(row, ['Sabor combustible cola muy leve %']));
-                        let otColaF  = parseNum(getVal(row, ['Sabor otros cola fuerte %']));
-                        let otColaL  = parseNum(getVal(row, ['Sabor otros cola leve %']));
-                        let otColaML = parseNum(getVal(row, ['Sabor otros cola muy leve %']));
-                        l.Comb_Cola = ccf + ccl + ccml + otColaF + otColaL + otColaML;
-
-                        let chF = parseNum(getVal(row, ['Sabor choclo entero fuerte %']));
-                        let chL = parseNum(getVal(row, ['Sabor choclo entero leve %']));
-                        let chML = parseNum(getVal(row, ['Sabor choclo entero muy leve %']));
-                        l.Choclo_Total = chF + chL + chML;
-
-                        let gaF = parseNum(getVal(row, ['Sabor gallinaza entero fuerte %']));
-                        let gaL = parseNum(getVal(row, ['Sabor gallinaza entero leve %']));
-                        let gaML = parseNum(getVal(row, ['Sabor gallinaza entero muy leve %']));
-                        l.Gallinaza_Total = gaF + gaL + gaML;
-
-                        let maF = parseNum(getVal(row, ['Sabor mangle entero fuerte %']));
-                        let maL = parseNum(getVal(row, ['Sabor mangle entero leve %']));
-                        let maML = parseNum(getVal(row, ['Sabor mangle entero muy leve %']));
-                        l.Mangle_Total = maF + maL + maML;
-
-                        l.Otros_Sabores = l.Choclo_Total + l.Gallinaza_Total + l.Mangle_Total;
-                    }
-                });
-
-                // 4. BRANQUIAS
-                db.branquias.forEach(row => {
-                    let lote = (getVal(row, ['Lote', 'lote']) || '').toString().trim();
-                    if(lotesMap.has(lote)) {
-                        let l = lotesMap.get(lote);
-                        l.BOML = parseNum(getVal(row, ['BOML (Muy Leve %)', 'boml']));
-                        l.BOL = parseNum(getVal(row, ['BOL (Leve %)', 'bol']));
-                        l.BOF = parseNum(getVal(row, ['BOF (Fuerte %)', 'bof']));
-                    }
-                });
-
-                // Consolidación final para Pestañas 1 a 4
-                Array.from(lotesMap.values()).forEach(l => {
-                    let lote = l.Lote;
-                    let metaCam = metaTemp[lote] ? metaTemp[lote].camaronera : null;
-                    let metaPis = metaTemp[lote] ? metaTemp[lote].piscina : null;
-
-                    if (l.Camaronera_Oficial === "Desconocida") {
-                        l.Camaronera_Oficial = resolveCamaronera(metaCam, metaPis, l.Camaronera_Original_Omi, l.Piscina_Omi);
-                    } else {
-                        l.Camaronera_Oficial = resolveCamaronera(l.Camaronera_Oficial, l.Piscina, metaCam, metaPis);
-                    }
-
-                    if (l.Camaronera_Oficial && l.Camaronera_Oficial !== "Desconocida") {
-                        camaronerasSet.add(l.Camaronera_Oficial);
-                    }
-
-                    if (!l.Fecha_ISO && metaTemp[lote] && metaTemp[lote].fechaLleg) {
-                        let parsedMetaF = parseFechaLlegada(metaTemp[lote].fechaLleg, isMetaUS);
-                        if (parsedMetaF.iso) {
-                            l.Fecha_ISO = parsedMetaF.iso;
-                            l.Fecha_Display = parsedMetaF.display;
-                        }
-                    }
-
-                    if (l.Libras_Recibidas_Sabores === 0) {
-                        l.Libras_Recibidas_Sabores = l.Libras_Recibidas;
-                    }
-
-                    if(metaTemp[lote] && metaTemp[lote].totalLbs > 0) {
-                        let m = metaTemp[lote];
-                        l.Has_Meta = true;
-                        l.Lbs_Muestreadas_Meta = m.totalLbs;
-                        l.Perc_Fresco = m.frescoSuma / m.totalLbs;
-                        l.Perc_Meta = m.metaSuma / m.totalLbs;
-                        l.Perc_Flacido = m.flacidoSuma / m.totalLbs;
-                        l.Perc_Cab_Floja = m.cabFlojaSuma / m.totalLbs;
-                        l.Perc_Cab_Desp = m.cabDespSuma / m.totalLbs;
-                        l.Perc_Melanosis = m.melanosisSuma / m.totalLbs;
-                        l.Mancha_Leve = m.manchaL / m.totalLbs;
-                        l.Mancha_Fuerte = m.manchaF / m.totalLbs;
-                        l.Bact_Leve = m.bactL / m.totalLbs;
-                    }
-                    
-                    let maxLbs = 0;
-                    let cValida = "-";
-                    if(l.Clases.A > maxLbs) { cValida = 'A'; maxLbs = l.Clases.A; }
-                    if(l.Clases.B > maxLbs) { cValida = 'B'; maxLbs = l.Clases.B; }
-                    if(l.Clases.C > maxLbs) { cValida = 'C'; maxLbs = l.Clases.C; }
-                    if(l.Clases.D > maxLbs) { cValida = 'D'; maxLbs = l.Clases.D; }
-                    
-                    l.Comb_Entero_Total = l.CML + l.CL + l.CF;
-                    l.Tierra_Entero_Total = l.TML + l.TL + l.TF;
-                    l.Clase_Valida = (l.Comb_Entero_Total > 0) ? 'D' : cValida;
-                });
-
-                db.consolidado = Array.from(lotesMap.values());
-
-                // =========================================================================
-                // 5. PROCESAMIENTO AISLADO EXCLUSIVO PARA PESTAÑA 5 (INFROMACION RECEPCION)
-                // =========================================================================
-                let recepMap = new Map();
-                if (db.recepcion && db.recepcion.length > 0) {
-                    let maxFileTimestamp = 0;
-                    db.recepcion.forEach(r => {
-                        let dtF = buildConsolidatedTimestamp(getVal(r, ['FECHA']), getVal(r, ['HORA LLEGA']), false);
-                        if (dtF && dtF.getTime() > maxFileTimestamp) maxFileTimestamp = dtF.getTime();
-                        for (let i = 1; i <= 6; i++) {
-                            let dtC = buildConsolidatedTimestamp(getVal(r, [`HR LLEG ${i}`]), null, false);
-                            if (dtC && dtC.getTime() > maxFileTimestamp) maxFileTimestamp = dtC.getTime();
-                        }
-                    });
-
-                    db.recepcion.forEach(row => {
-                        let lote = (getVal(row, ['LOTE', 'Lote']) || '').toString().trim();
-                        if (!lote) return;
-
-                        let statusPesca = (getVal(row, ['STATUS PESCA']) || '').toString().toUpperCase().trim();
-                        let estatusEmpaque = (getVal(row, ['ESTATUS DE EMPAQUE']) || '').toString().toUpperCase().trim();
-                        let observacionRec = (getVal(row, ['OBSERVACION']) || '').toString().toUpperCase().trim();
-                        let totalRecibido = parseNum(getVal(row, ['TOTAL RECIBIDO']));
-                        let lbsEnvDescab = parseNum(getVal(row, ['LBS ENVIADAS A DESCABEZAR']));
-                        let fechaHoraDescabRaw = getVal(row, ['FECHA Y HORA DESCABEZADA']);
-                        let lbsPatioCol = parseNum(getVal(row, ['LBS EN PATIO']));
-
-                        if (statusPesca === 'CANCELADO' && totalRecibido === 0) return;
-
-                        let turnoRaw = (getVal(row, ['TURNO']) || '').toString().toUpperCase().trim();
-                        let fechaLlegRaw = getVal(row, ['FECHA']);
-                        let horaLlegRaw = getVal(row, ['HORA LLEGA']);
-                        let provRec = (getVal(row, ['PROVEEDOR']) || '').trim();
-                        let piscRec = (getVal(row, ['PISC']) || '').trim();
-                        let cosechaRec = (getVal(row, ['COSECHA']) || '-').toString().trim() || '-';
-
-                        let camOficial = resolveCamaronera(provRec, piscRec, null, null);
-                        if (camOficial !== "Desconocida") camaronerasSet.add(camOficial);
-
-                        // Reconstrucción de Entradas (Convoys 1..6)
-                        let convoys = [];
-                        for (let i = 1; i <= 6; i++) {
-                            let hrConvRaw = getVal(row, [`HR LLEG ${i}`, `HR LLEG${i}`]);
-                            let lbsConv = parseNum(getVal(row, [`CONVOY ${i}`, `CONVOY${i}`]));
-                            let dtConv = buildConsolidatedTimestamp(hrConvRaw, null, false);
-                            if (dtConv && lbsConv > 0) {
-                                convoys.push({
-                                    id: i,
-                                    dtLlegada: dtConv,
-                                    lbsIniciales: lbsConv,
-                                    lbsDisponibles: lbsConv
-                                });
-                            }
-                        }
-
-                        let dtGeneral = buildConsolidatedTimestamp(fechaLlegRaw, horaLlegRaw, false);
-                        if (convoys.length === 0 && dtGeneral && totalRecibido > 0) {
-                            convoys.push({
-                                id: 0,
-                                dtLlegada: dtGeneral,
-                                lbsIniciales: totalRecibido,
-                                lbsDisponibles: totalRecibido
-                            });
-                        }
-
-                        convoys.sort((a, b) => a.dtLlegada.getTime() - b.dtLlegada.getTime());
-
-                        let fechaIso = "";
-                        let fechaDisplay = "-";
-                        let dtFirstConv = null;
-
-                        if (convoys.length > 0) {
-                            dtFirstConv = convoys[0].dtLlegada;
-                        } else if (dtGeneral) {
-                            dtFirstConv = dtGeneral;
-                        }
-
-                        if (dtFirstConv) {
-                            let yyyy = dtFirstConv.getFullYear();
-                            let mm = String(dtFirstConv.getMonth() + 1).padStart(2, '0');
-                            let dd = String(dtFirstConv.getDate()).padStart(2, '0');
-                            fechaIso = `${yyyy}-${mm}-${dd}`;
-                            fechaDisplay = `${dd}/${mm}/${yyyy}`;
-                        }
-
-                        let lbsDia = parseNum(getVal(row, ['LBS DIA']));
-                        let dtProcDiaRaw = buildConsolidatedTimestamp(getVal(row, ['FECHA DE PROCESO']), getVal(row, ['HORA PROCESO']), false);
-                        let dtProcDia = (lbsDia > 0 && dtFirstConv) ? alignProcessChronology(dtProcDiaRaw, dtFirstConv) : null;
-
-                        let lbsNoche = parseNum(getVal(row, ['LBS NOCHE']));
-                        let dtProcNocheRaw = buildConsolidatedTimestamp(getVal(row, ['FECHA DE PROCESO2']), getVal(row, ['HORA PROCESO2']), false);
-                        let dtProcNoche = (lbsNoche > 0 && dtFirstConv) ? alignProcessChronology(dtProcNocheRaw, dtFirstConv) : null;
-
-                        let dtDesvioAGRaw = buildConsolidatedTimestamp(fechaHoraDescabRaw, null, false);
-                        let dtDesvioAG = (dtDesvioAGRaw && dtFirstConv) ? alignProcessChronology(dtDesvioAGRaw, dtFirstConv) : null;
-                        let esEnvioAG = (lbsDia === 0 && lbsNoche === 0) && (
-                            lbsEnvDescab > 0 ||
-                            observacionRec.includes('ENVIA AG') ||
-                            observacionRec.includes('PLANTA AG') ||
-                            observacionRec.includes('DESCABEZ') ||
-                            dtDesvioAG !== null
-                        );
-
-                        let procesos = [];
-                        if (dtProcDia && lbsDia > 0) procesos.push({ turno: 'DIA', dtProceso: dtProcDia, lbsProcesadas: lbsDia });
-                        if (dtProcNoche && lbsNoche > 0) procesos.push({ turno: 'NOCHE', dtProceso: dtProcNoche, lbsProcesadas: lbsNoche });
-                        procesos.sort((a, b) => a.dtProceso.getTime() - b.dtProceso.getTime());
-
-                        let sumPesoHoras = 0;
-                        let sumLbsAsignadas = 0;
-
-                        if (!esEnvioAG && convoys.length > 0) {
-                            procesos.forEach(proc => {
-                                let lbsPorConsumir = proc.lbsProcesadas;
-                                for (let c of convoys) {
-                                    if (lbsPorConsumir <= 0) break;
-                                    if (c.lbsDisponibles <= 0) continue;
-
-                                    let tomadas = Math.min(c.lbsDisponibles, lbsPorConsumir);
-                                    c.lbsDisponibles -= tomadas;
-                                    lbsPorConsumir -= tomadas;
-
-                                    let hrsEspera = Math.max(0, (proc.dtProceso.getTime() - c.dtLlegada.getTime()) / 3600000);
-                                    sumPesoHoras += hrsEspera * tomadas;
-                                    sumLbsAsignadas += tomadas;
-                                }
-                            });
-                        }
-
-                        let lbsRecTot = totalRecibido > 0 ? totalRecibido : convoys.reduce((acc, c) => acc + c.lbsIniciales, 0);
-                        let lbsProcTot = lbsDia + lbsNoche;
-                        let lbsPendientes = (esEnvioAG || estatusEmpaque === 'PROCESADO') ? 0 : (lbsPatioCol > 0 ? lbsPatioCol : Math.max(0, convoys.reduce((acc, c) => acc + c.lbsDisponibles, 0)));
-
-                        let horaProcDisplay = "-";
-                        let esperaPrimerHrs = null;
-                        let esperaPondHrs = null;
-
-                        if (esEnvioAG) {
-                            horaProcDisplay = dtDesvioAG ? `${formatTimeHHMM(dtDesvioAG)} (Enviado a AG)` : 'Enviado a AG';
-                        } else {
-                            if (procesos.length > 0) {
-                                horaProcDisplay = procesos.map(p => `${formatTimeHHMM(p.dtProceso)} (${p.turno === 'DIA' ? 'D' : 'N'})`).join(' / ');
-                                if (dtFirstConv) {
-                                    esperaPrimerHrs = Math.max(0, (procesos[0].dtProceso.getTime() - dtFirstConv.getTime()) / 3600000);
-                                }
-                            }
-                            if (sumLbsAsignadas > 0) {
-                                esperaPondHrs = sumPesoHoras / sumLbsAsignadas;
-                            }
-                            let convoyPendienteMasAntiguo = convoys.find(c => c.lbsDisponibles > 0);
-                            if (convoyPendienteMasAntiguo && lbsPendientes > 0 && estatusEmpaque !== 'PROCESADO') {
-                                let nowMs = Date.now();
-                                let refCorteMs = (maxFileTimestamp > 0 && (nowMs - maxFileTimestamp) > 36 * 3600000) ? maxFileTimestamp : nowMs;
-                                let hrsActiva = Math.max(0, (refCorteMs - convoyPendienteMasAntiguo.dtLlegada.getTime()) / 3600000);
-                                if (esperaPondHrs === null && hrsActiva <= 72) {
-                                    esperaPondHrs = hrsActiva;
-                                }
-                            }
-                        }
-
-                        // Cruce de calidad (%) únicamente para lotes que EXISTEN en INFROMACION RECEPCION.csv
-                        let m = metaTemp[lote];
-                        let hasMeta = !!(m && m.totalLbs > 0);
-                        let lOmi = lotesMap.get(lote);
-
-                        let itemRecep = {
-                            Lote: lote,
-                            Camaronera_Oficial: camOficial,
-                            Piscina: piscRec || '-',
-                            Clase_Valida: lOmi ? lOmi.Clase_Valida : '-',
-                            Fecha_ISO: fechaIso,
-                            Fecha_Display: fechaDisplay,
-                            Enviado_AG: esEnvioAG,
-                            Cosecha: esEnvioAG ? 'Enviado a AG' : cosechaRec,
-                            Turno_Llegada: turnoRaw,
-                            Hora_Llegada_Display: dtFirstConv ? formatTimeHHMM(dtFirstConv) : '-',
-                            Hora_Proceso_Display: horaProcDisplay,
-                            Lbs_Recibidas_Recep: lbsRecTot,
-                            Lbs_Procesadas_Recep: lbsProcTot,
-                            Lbs_Enviadas_Descabezar: lbsEnvDescab,
-                            Lbs_Pendientes_Patio: lbsPendientes,
-                            Es_Fraccionado: (lbsDia > 0 && lbsNoche > 0),
-                            Espera_Primer_Ingreso_Hrs: esperaPrimerHrs,
-                            Espera_Ponderada_Hrs: esperaPondHrs,
-                            Has_Meta: hasMeta,
-                            Lbs_Muestreadas_Meta: hasMeta ? m.totalLbs : 0,
-                            Perc_Fresco: hasMeta ? (m.frescoSuma / m.totalLbs) : 0,
-                            Perc_Flacido: hasMeta ? (m.flacidoSuma / m.totalLbs) : 0,
-                            Perc_Cab_Floja: hasMeta ? (m.cabFlojaSuma / m.totalLbs) : 0,
-                            Perc_Cab_Desp: hasMeta ? (m.cabDespSuma / m.totalLbs) : 0,
-                            Perc_Melanosis: hasMeta ? (m.melanosisSuma / m.totalLbs) : 0,
-                            Mancha_Leve: hasMeta ? (m.manchaL / m.totalLbs) : 0,
-                            Mancha_Fuerte: hasMeta ? (m.manchaF / m.totalLbs) : 0,
-                            Bact_Leve: hasMeta ? (m.bactL / m.totalLbs) : 0
-                        };
-
-                        recepMap.set(lote, itemRecep);
-                    });
-                }
-
-                db.soloRecepcion = Array.from(recepMap.values());
-                
-                let camSelect = document.getElementById('filterCamaronera');
-                if (camSelect) {
-                    camSelect.innerHTML = '<option value="ALL">Todas las Camaroneras</option>';
-                    Array.from(camaronerasSet).sort().forEach(c => {
-                         let opt = document.createElement('option');
-                         opt.value = c; opt.innerHTML = c;
-                         camSelect.appendChild(opt);
-                    });
-                }
-
-                setDefaultMonthFilter(false);
-                renderDashboard();
-                
-            } catch (err) {
-                console.error(err);
-                document.getElementById('status-indicator').textContent = "Fallo: " + err.message;
-                document.getElementById('status-indicator').className = "text-xs font-semibold px-3 py-1 bg-red-100 text-red-800 rounded-full";
-            }
-        }
-
-        function createChart(id, config) {
-            let canvas = document.getElementById(id);
-            if (!canvas) return; 
-            if(charts[id]) charts[id].destroy();
-            charts[id] = new Chart(canvas, config);
+        function fillSelect(id, options) {
+            const sel = document.getElementById(id);
+            sel.innerHTML = '<option value="ALL">Todos</option>';
+            options.forEach(opt => {
+                if (!opt) return;
+                const el = document.createElement('option');
+                el.value = opt;
+                el.textContent = opt;
+                sel.appendChild(el);
+            });
         }
 
         function resetFilters() {
-            document.getElementById('filterFechaDesde').value = '';
-            document.getElementById('filterFechaHasta').value = '';
+            document.getElementById('filterMetodo').value = 'ALL';
             document.getElementById('filterCamaronera').value = 'ALL';
-            document.getElementById('filterClase').value = 'ALL';
-            if(document.getElementById('filterTurnoRecep')) document.getElementById('filterTurnoRecep').value = 'ALL';
-            if(document.getElementById('filterFlujoRecep')) document.getElementById('filterFlujoRecep').value = 'ALL';
-            clearScatterSelection(false);
-            renderDashboard();
-        }
-
-        function getFilteredData() {
-            let filterCam = document.getElementById('filterCamaronera').value;
-            let filterClase = document.getElementById('filterClase').value;
-            let fDesde = document.getElementById('filterFechaDesde').value;
-            let fHasta = document.getElementById('filterFechaHasta').value;
-            
-            return db.consolidado.filter(d => {
-                let matchCam = filterCam === 'ALL' || d.Camaronera_Oficial === filterCam;
-                let matchClase = filterClase === 'ALL' || d.Clase_Valida === filterClase;
-                
-                let matchFecha = true;
-                if (fDesde || fHasta) {
-                    if (!d.Fecha_ISO) {
-                        matchFecha = false;
-                    } else {
-                        if (fDesde && d.Fecha_ISO < fDesde) matchFecha = false;
-                        if (fHasta && d.Fecha_ISO > fHasta) matchFecha = false;
-                    }
-                }
-                return matchCam && matchClase && matchFecha;
-            });
-        }
-
-        function renderDashboard() {
-            try {
-                const data = getFilteredData();
-                let fDesde = document.getElementById('filterFechaDesde').value;
-                let fHasta = document.getElementById('filterFechaHasta').value;
-                let periodoTxt = (fDesde || fHasta) ? ` | Período: ${fDesde || 'Inicio'} a ${fHasta || 'Hoy'}` : ' | Histórico Global';
-                document.getElementById('filter-summary').innerText = `Mostrando ${data.length} de ${db.consolidado.length} lotes${periodoTxt}`;
-
-                // Renderizar Pestaña 5 siempre desde db.soloRecepcion (100% independiente)
-                renderTiemposRecepcionTab();
-
-                if(data.length === 0) {
-                    document.getElementById('tbody-calor').innerHTML = '<tr><td colspan="20" class="text-center py-8 text-slate-500 font-semibold">No hay lotes que coincidan con los filtros seleccionados.</td></tr>';
-                    document.getElementById('tbody-ranking').innerHTML = '';
-                    document.getElementById('tbody-ranking-sabores').innerHTML = '';
-                    return; 
-                }
-                
-                // --- PESTAÑA 1: RENDIMIENTO ---
-                let totalRecibidas = data.reduce((a,b)=>a+b.Libras_Recibidas, 0);
-                let totalProcesadas = data.reduce((a,b)=>a+b.Libras_Procesadas, 0);
-                let totalRechazo = data.reduce((a,b)=>a+b.Rechazo, 0);
-                let totalBasura = data.reduce((a,b)=>a+b.Basura, 0);
-                let totalClaseA = data.reduce((a,b)=>a+b.Clases.A, 0);
-                let totalClaseB = data.reduce((a,b)=>a+b.Clases.B, 0);
-                let totalClaseC = data.reduce((a,b)=>a+b.Clases.C, 0);
-                let totalClaseD = data.reduce((a,b)=>a+b.Clases.D, 0);
-                let totalValor = data.reduce((a,b)=>a+b.Valor_Total, 0);
-                
-                let rndIndustrial = totalRecibidas > 0 ? (totalProcesadas/totalRecibidas)*100 : 0;
-
-                document.getElementById('kpi-rendimiento').innerText = rndIndustrial.toFixed(1) + "%";
-                document.getElementById('kpi-procesadas').innerText = totalProcesadas.toLocaleString('en-US', {maximumFractionDigits:0});
-                document.getElementById('kpi-valor').innerText = "Valor Liq: $" + totalValor.toLocaleString('en-US', {maximumFractionDigits:0});
-
-                let baseCascada = totalRecibidas > 0 ? totalRecibidas : 1;
-                let pctBasura = (totalBasura / baseCascada) * 100;
-                let pctProcesadas = (totalProcesadas / baseCascada) * 100;
-                let pctRechazo = (totalRechazo / baseCascada) * 100;
-                let pctEntero = pctProcesadas - pctRechazo;
-                let valArray = [totalRecibidas, -totalBasura, totalProcesadas, -totalRechazo, totalProcesadas - totalRechazo];
-
-                createChart('chartWaterfall', {
-                    type: 'bar',
-                    data: {
-                        labels: ['1. Recibidas', '2. Merma/Basura', '3. Procesadas', '4. Desvío Cola', '5. Entero Final'],
-                        datasets: [{
-                            label: '% del Lote',
-                            data: [100, -pctBasura, pctProcesadas, -pctRechazo, pctEntero],
-                            backgroundColor: ['#94a3b8', '#fecdd3', '#3b82f6', '#f59e0b', '#10b981'],
-                            borderRadius: 4
-                        }]
-                    },
-                    options: { 
-                        responsive: true, maintainAspectRatio: false,
-                        plugins: { 
-                            legend: { display: false },
-                            tooltip: { 
-                                callbacks: { 
-                                    label: (ctx) => {
-                                        let pct = Math.abs(ctx.raw).toFixed(2) + '%';
-                                        let val = Math.abs(valArray[ctx.dataIndex]).toLocaleString('en-US', {maximumFractionDigits:0}) + ' lbs';
-                                        return `${pct} (${val})`;
-                                    }
-                                } 
-                            }
-                        },
-                        scales: { y: { suggestedMin: -10, suggestedMax: 100 } }
-                    }
-                });
-
-                let activePlugins = typeof ChartDataLabels !== 'undefined' ? [ChartDataLabels] : [];
-
-                createChart('chartPie', {
-                    type: 'pie',
-                    plugins: activePlugins,
-                    data: {
-                        labels: ['Clase A', 'Talla', 'Clase C', 'Clase D'],
-                        datasets: [{
-                            data: [totalClaseA, totalClaseB, totalClaseC, totalClaseD],
-                            backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#6366f1'],
-                        }]
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        plugins: {
-                            legend: { position: 'bottom' },
-                            datalabels: {
-                                color: '#fff',
-                                font: { weight: 'bold', size: 12 },
-                                formatter: (value, ctx) => {
-                                    let total = ctx.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
-                                    if (value === 0 || total === 0) return '';
-                                    return ((value / total) * 100).toFixed(1) + '%';
-                                }
-                            }
-                        }
-                    }
-                });
-
-                // --- PESTAÑA 2: MATRIZ ORGANOLÉPTICA ---
-                let cls = { A:{lbs:0}, B:{lbs:0}, C:{lbs:0}, D:{lbs:0} };
-                data.forEach(d => {
-                    if(d.Clase_Valida === 'A') cls.A.lbs += d.Libras_Procesadas;
-                    if(d.Clase_Valida === 'B') cls.B.lbs += d.Libras_Procesadas;
-                    if(d.Clase_Valida === 'C') cls.C.lbs += d.Libras_Procesadas;
-                    if(d.Clase_Valida === 'D') cls.D.lbs += d.Libras_Procesadas;
-                });
-                let totValidas = cls.A.lbs + cls.B.lbs + cls.C.lbs + cls.D.lbs || 1;
-
-                document.getElementById('tbody-matriz').innerHTML = `
-                    <tr>
-                        <td class="font-bold text-emerald-600">CLASE A</td>
-                        <td>60 - 100%</td>
-                        <td>Normal / TML &le; 20%</td>
-                        <td>ML &le; 3% | MF &lt; 5%</td>
-                        <td>&lt; 13%</td>
-                        <td class="font-bold text-emerald-700">${cls.A.lbs.toLocaleString('en-US',{maximumFractionDigits:0})} lb (${((cls.A.lbs/totValidas)*100).toFixed(1)}%)</td>
-                    </tr>
-                    <tr class="bg-amber-50/30">
-                        <td class="font-bold text-amber-600">TALLA</td>
-                        <td>46 - 59%</td>
-                        <td>TL &lt; 47% | TML &lt; 27%</td>
-                        <td>ML 4-8% | MF 5%</td>
-                        <td>14 - 20%</td>
-                        <td class="font-bold text-amber-600">${cls.B.lbs.toLocaleString('en-US',{maximumFractionDigits:0})} lb (${((cls.B.lbs/totValidas)*100).toFixed(1)}%)</td>
-                    </tr>
-                    <tr class="bg-rose-50/30">
-                        <td class="font-bold text-rose-600">CLASE C</td>
-                        <td>&le; 45%</td>
-                        <td>Excede límites B</td>
-                        <td>ML &ge; 9% | MF &gt; 5%</td>
-                        <td>&gt; 20%</td>
-                        <td class="font-bold text-rose-600">${cls.C.lbs.toLocaleString('en-US',{maximumFractionDigits:0})} lb (${((cls.C.lbs/totValidas)*100).toFixed(1)}%)</td>
-                    </tr>
-                    <tr class="bg-indigo-50/40">
-                        <td class="font-bold text-indigo-800">CLASE D</td>
-                        <td colspan="4" class="text-indigo-700 font-semibold text-center">Presencia de Sabor a Combustible en Entero (&gt; 0%)</td>
-                        <td class="font-bold text-indigo-800">${cls.D.lbs.toLocaleString('en-US',{maximumFractionDigits:0})} lb (${((cls.D.lbs/totValidas)*100).toFixed(1)}%)</td>
-                    </tr>
-                `;
-
-                let arrLotes = [...data].sort((a,b) => b.Libras_Procesadas - a.Libras_Procesadas);
-                document.getElementById('tbody-calor').innerHTML = arrLotes.map(d => {
-                    let meta = d.Perc_Meta || 0;
-                    let mlf = d.Mancha_Leve + d.Mancha_Fuerte || 0;
-                    let bac = d.Bact_Leve || 0;
-                    
-                    let pA = d.Libras_Procesadas > 0 ? (d.Clases.A / d.Libras_Procesadas) * 100 : 0;
-                    let pB = d.Libras_Procesadas > 0 ? (d.Clases.B / d.Libras_Procesadas) * 100 : 0;
-                    let pC = d.Libras_Procesadas > 0 ? (d.Clases.C / d.Libras_Procesadas) * 100 : 0;
-                    let pD = d.Libras_Procesadas > 0 ? (d.Clases.D / d.Libras_Procesadas) * 100 : 0;
-                    
-                    let colorA = pA >= 50 ? 'text-emerald-600' : (pA >= 20 ? 'text-emerald-500' : 'text-slate-600');
-                    let colorB = pB >= 20 ? 'text-amber-600' : 'text-slate-600';
-                    let colorC = pC > 0 ? 'text-rose-600' : 'text-slate-600';
-                    let colorD = pD > 0 ? 'text-indigo-600' : 'text-slate-600';
-
-                    let frescoTxt = d.Has_Meta ? `${d.Perc_Fresco.toFixed(1)}%` : '-';
-                    let frescoColor = !d.Has_Meta ? 'text-slate-400' : (d.Perc_Fresco >= 60 ? 'text-teal-700 font-bold' : (d.Perc_Fresco >= 46 ? 'text-amber-700 font-bold' : 'text-rose-700 font-bold'));
-
-                    let combStyle = d.Comb_Entero_Total > 0 ? 'bg-indigo-100 text-indigo-950 font-black' : 'bg-indigo-50/40 text-slate-400';
-                    let tierraStyle = d.Tierra_Entero_Total > 15 ? 'bg-amber-100 text-amber-900 font-bold' : (d.Tierra_Entero_Total > 0 ? 'bg-slate-50 text-slate-800 font-semibold' : 'bg-slate-50 text-slate-400');
-                    let otrosStyle = d.Otros_Sabores > 0 ? 'bg-slate-100 text-slate-800 font-bold' : 'bg-slate-50 text-slate-400';
-                    
-                    return `<tr>
-                        <td class="font-mono font-bold">${d.Lote}</td>
-                        <td class="text-xs text-slate-500 font-mono">${d.Fecha_Display}</td>
-                        <td class="font-semibold">${d.Camaronera_Oficial}</td>
-                        <td>${d.Piscina || '-'}</td>
-                        <td class="font-mono">${d.Libras_Procesadas.toLocaleString('en-US',{maximumFractionDigits:0})}</td>
-                        <td class="font-mono text-slate-700">${d.Has_Meta ? meta.toFixed(1) + '%' : '-'}</td>
-                        <td class="bg-teal-50/60 ${frescoColor}">${frescoTxt}</td>
-                        <td class="bg-emerald-50/50 font-bold text-emerald-700">${(d.Sabor_Caract || 0).toFixed(1)}%</td>
-                        <td class="${combStyle}">${d.Comb_Entero_Total.toFixed(1)}%</td>
-                        <td class="${tierraStyle}">${d.Tierra_Entero_Total.toFixed(1)}%</td>
-                        <td class="${otrosStyle}">${d.Otros_Sabores.toFixed(1)}%</td>
-                        <td>${d.Has_Meta ? mlf.toFixed(1) + '%' : '-'}</td>
-                        <td>${d.Has_Meta ? bac.toFixed(1) + '%' : '-'}</td>
-                        <td class="bg-amber-50 font-medium text-amber-900">${d.BOML.toFixed(1)}%</td>
-                        <td class="bg-amber-50 font-medium text-amber-900">${d.BOL.toFixed(1)}%</td>
-                        <td class="bg-amber-50 font-bold text-amber-900">${d.BOF.toFixed(1)}%</td>
-                        <td class="font-bold ${colorA}">${pA.toFixed(1)}%</td>
-                        <td class="font-bold ${colorB}">${pB.toFixed(1)}%</td>
-                        <td class="font-bold ${colorC}">${pC.toFixed(1)}%</td>
-                        <td class="font-bold ${colorD}">${pD.toFixed(1)}%</td>
-                    </tr>`;
-                }).join('');
-
-                // --- PESTAÑA 3: RANKING GENERAL ---
-                let provs = {};
-                data.forEach(d => {
-                    let p = d.Camaronera_Oficial;
-                    if (!p || p === "Desconocida") return;
-                    if (d.Libras_Procesadas <= 0 && d.Libras_Recibidas <= 0) return;
-
-                    if(!provs[p]) provs[p] = { lotes:0, lbsProc:0, a:0, b:0, c:0, d:0, rej:0, frescoSuma:0, lbsMeta:0 };
-                    provs[p].lotes++;
-                    provs[p].lbsProc += d.Libras_Procesadas;
-                    provs[p].a += d.Clases.A; 
-                    provs[p].b += d.Clases.B; 
-                    provs[p].c += d.Clases.C;
-                    provs[p].d += d.Clases.D;
-                    provs[p].rej += d.Rechazo;
-                    if (d.Has_Meta) {
-                        let w = d.Lbs_Muestreadas_Meta || d.Libras_Recibidas || 1;
-                        provs[p].frescoSuma += d.Perc_Fresco * w;
-                        provs[p].lbsMeta += w;
-                    }
-                });
-                
-                let rankArr = Object.keys(provs).map(k => {
-                    let o = provs[k];
-                    let pa = o.lbsProc > 0 ? (o.a / o.lbsProc) * 100 : 0;
-                    let pb = o.lbsProc > 0 ? (o.b / o.lbsProc) * 100 : 0;
-                    let pc = o.lbsProc > 0 ? (o.c / o.lbsProc) * 100 : 0;
-                    let pd = o.lbsProc > 0 ? (o.d / o.lbsProc) * 100 : 0;
-                    let pr = o.lbsProc > 0 ? (o.rej / o.lbsProc) * 100 : 0;
-                    let pFresco = o.lbsMeta > 0 ? (o.frescoSuma / o.lbsMeta) : null;
-                    
-                    let totalPct = pa + pb + pc + pd + pr;
-                    if(totalPct > 100) { pa = (pa/totalPct)*100; pb = (pb/totalPct)*100; pc = (pc/totalPct)*100; pd = (pd/totalPct)*100; pr = (pr/totalPct)*100; }
-
-                    return { 
-                        nombre: k, lotes: o.lotes, lbs: o.lbsProc, pFresco: pFresco,
-                        pa: pa, pb: pb, pc: pc, pd: pd, pr: pr
-                    };
-                }).filter(r => r.lbs > 0).sort((a,b) => {
-                    if (Math.abs(b.pa - a.pa) > 0.05) return b.pa - a.pa;
-                    return b.lbs - a.lbs;
-                });
-
-                document.getElementById('tbody-ranking').innerHTML = rankArr.map((r, i) => `
-                    <tr class="hover:bg-slate-50">
-                        <td><span class="bg-emerald-600 text-white rounded-full w-6 h-6 flex items-center justify-center font-bold text-xs">${i+1}</span></td>
-                        <td class="font-bold">${r.nombre}</td>
-                        <td>${r.lotes}</td>
-                        <td class="font-mono">${r.lbs.toLocaleString('en-US', {maximumFractionDigits:0})} lb</td>
-                        <td class="bg-teal-50/40 font-bold text-teal-700">${r.pFresco !== null ? r.pFresco.toFixed(1) + '%' : '-'}</td>
-                        <td class="text-emerald-600 font-bold">${r.pa.toFixed(1)}%</td>
-                        <td class="text-amber-500 font-bold">${r.pb.toFixed(1)}%</td>
-                        <td class="text-rose-500 font-bold">${r.pc.toFixed(1)}%</td>
-                        <td class="text-indigo-500 font-bold">${r.pd.toFixed(1)}%</td>
-                        <td class="text-slate-600 font-bold">${r.pr.toFixed(1)}%</td>
-                        <td class="w-32">
-                            <div class="bar-composition">
-                                <div class="bar-a" style="width: ${r.pa}%"></div>
-                                <div class="bar-b" style="width: ${r.pb}%"></div>
-                                <div class="bar-c" style="width: ${r.pc}%"></div>
-                                <div class="bar-d" style="width: ${r.pd}%"></div>
-                                <div class="bar-rej" style="width: ${r.pr}%"></div>
-                            </div>
-                        </td>
-                    </tr>
-                `).join('');
-
-                // --- PESTAÑA 4: ANÁLISIS DE SABORES Y COMBUSTIBLE ---
-                renderSaboresTab(data, activePlugins);
-
-            } catch(error) {
-                console.error("Error en renderDashboard:", error);
-                document.getElementById('status-indicator').textContent = "Fallo en renderizado: " + error.message;
-                document.getElementById('status-indicator').className = "text-xs font-semibold px-3 py-1 bg-red-100 text-red-800 rounded-full";
-            } finally {
-                document.getElementById('status-indicator').textContent = "Dashboard Actualizado (FIFO)";
-                document.getElementById('status-indicator').className = "text-xs font-semibold px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full";
+            document.getElementById('filterTurno').value = 'ALL';
+            document.getElementById('filterLogistica').value = 'ALL';
+            const dates = rawData.map(d => d.fechaISO).filter(Boolean).sort();
+            if (dates.length > 0) {
+                document.getElementById('filterStartDate').value = dates[0];
+                document.getElementById('filterEndDate').value = dates[dates.length - 1];
             }
+            applyFilters();
         }
 
-        function clearScatterSelection(reRenderChart = true) {
-            selectedScatterLote = null;
-            let searchInput = document.getElementById("searchLoteRecep");
-            if (searchInput) searchInput.value = "";
-            let badge = document.getElementById("scatter-selected-badge");
-            if (badge) badge.classList.add("hidden");
-            filterRecepLoteTable();
-            if (reRenderChart && charts['chartScatterFlacidez']) {
-                charts['chartScatterFlacidez'].update();
-            }
-        }
+        function applyFilters() {
+            const start = document.getElementById('filterStartDate').value;
+            const end = document.getElementById('filterEndDate').value;
+            const metodo = document.getElementById('filterMetodo').value;
+            const camaronera = document.getElementById('filterCamaronera').value;
+            const turno = document.getElementById('filterTurno').value;
+            const logistica = document.getElementById('filterLogistica').value;
+            const threshold = parseFloat(document.getElementById('limitThreshold').value) || 80;
 
-        function selectScatterLote(loteStr) {
-            selectedScatterLote = loteStr;
-            let searchInput = document.getElementById("searchLoteRecep");
-            if (searchInput) searchInput.value = loteStr;
-            let badge = document.getElementById("scatter-selected-badge");
-            if (badge) {
-                badge.innerText = `Lote filtrado: ${loteStr}`;
-                badge.classList.remove("hidden");
-            }
-            filterRecepLoteTable();
-            let panel = document.getElementById("panel-tabla-recep");
-            if (panel) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
-
-        function renderTiemposRecepcionTab() {
-            let filterCam = document.getElementById('filterCamaronera').value;
-            let filterClase = document.getElementById('filterClase').value;
-            let fDesde = document.getElementById('filterFechaDesde').value;
-            let fHasta = document.getElementById('filterFechaHasta').value;
-            let turnoFilter = document.getElementById('filterTurnoRecep') ? document.getElementById('filterTurnoRecep').value : 'ALL';
-            let flujoFilter = document.getElementById('filterFlujoRecep') ? document.getElementById('filterFlujoRecep').value : 'ALL';
-
-            // Fuente 100% exclusiva: db.soloRecepcion (extraído únicamente de INFROMACION RECEPCION.csv)
-            let lotesTab5 = db.soloRecepcion.filter(d => {
-                if (filterCam !== 'ALL' && d.Camaronera_Oficial !== filterCam) return false;
-                if (filterClase !== 'ALL' && d.Clase_Valida !== filterClase) return false;
-
-                if (fDesde || fHasta) {
-                    if (!d.Fecha_ISO) return false;
-                    if (fDesde && d.Fecha_ISO < fDesde) return false;
-                    if (fHasta && d.Fecha_ISO > fHasta) return false;
-                }
-
-                if (turnoFilter !== 'ALL' && d.Turno_Llegada !== turnoFilter) return false;
-                if (flujoFilter !== 'ALL') {
-                    if (flujoFilter === 'DIRECTO' && d.Es_Fraccionado) return false;
-                    if (flujoFilter === 'FRACCIONADO' && !d.Es_Fraccionado) return false;
-                }
+            const filtered = rawData.filter(d => {
+                if (start && d.fechaISO && d.fechaISO < start) return false;
+                if (end && d.fechaISO && d.fechaISO > end) return false;
+                if (metodo !== 'ALL' && d.metodo !== metodo) return false;
+                if (camaronera !== 'ALL' && d.camaronera !== camaronera) return false;
+                if (turno !== 'ALL' && d.turno !== turno) return false;
+                if (logistica !== 'ALL' && d.logistica !== logistica) return false;
                 return true;
             });
 
-            let lotesCalidad = lotesTab5.filter(d => d.Has_Meta);
-            let lotesConTiempos = lotesTab5.filter(d => !d.Enviado_AG && d.Espera_Ponderada_Hrs !== null);
-            let lotesCruzados = lotesTab5.filter(d => d.Has_Meta && !d.Enviado_AG && d.Espera_Ponderada_Hrs !== null);
+            updateKPIs(filtered, threshold);
+            updateCharts(filtered, threshold);
+            updateTable(filtered, threshold);
+        }
 
-            document.getElementById('recep-cruce-summary').innerText = 
-                `Lotes en INFROMACION RECEPCION.csv: ${lotesTab5.length} | Con Tiempos Brisas: ${lotesConTiempos.length} | Con Calidad (%): ${lotesCruzados.length}`;
+        function updateKPIs(data, threshold) {
+            const total = data.length;
+            const lotesUnicos = new Set(data.map(d => d.lote).filter(Boolean)).size;
+            document.getElementById('kpiTotal').textContent = total.toLocaleString();
+            document.getElementById('kpiLotes').textContent = `${lotesUnicos} lotes únicos`;
 
-            // 1. KPIs globales
-            let sumLbsCal = 0, sumFresco = 0, sumFlacido = 0, sumCabFloja = 0, sumCabDesp = 0, sumMelanosis = 0;
-            lotesCalidad.forEach(d => {
-                let w = d.Lbs_Muestreadas_Meta || d.Lbs_Recibidas_Recep || 1;
-                sumLbsCal += w;
-                sumFresco += d.Perc_Fresco * w;
-                sumFlacido += d.Perc_Flacido * w;
-                sumCabFloja += d.Perc_Cab_Floja * w;
-                sumCabDesp += d.Perc_Cab_Desp * w;
-                sumMelanosis += d.Perc_Melanosis * w;
-            });
-
-            let baseCal = sumLbsCal || 1;
-            let pctFresco = sumLbsCal > 0 ? (sumFresco / baseCal) : 0;
-            let pctFlacido = sumLbsCal > 0 ? (sumFlacido / baseCal) : 0;
-            let pctCabFloja = sumLbsCal > 0 ? (sumCabFloja / baseCal) : 0;
-            let pctCabDesp = sumLbsCal > 0 ? (sumCabDesp / baseCal) : 0;
-            let pctMelanosis = sumLbsCal > 0 ? (sumMelanosis / baseCal) : 0;
-
-            let sumLbsTiempos = 0, sumEspPond = 0, sumEspPrim = 0, countEspPrim = 0;
-            lotesConTiempos.forEach(d => {
-                let w = d.Lbs_Procesadas_Recep || d.Lbs_Recibidas_Recep || d.Lbs_Muestreadas_Meta || 1;
-                sumLbsTiempos += w;
-                sumEspPond += d.Espera_Ponderada_Hrs * w;
-                if (d.Espera_Primer_Ingreso_Hrs !== null) {
-                    sumEspPrim += d.Espera_Primer_Ingreso_Hrs * w;
-                    countEspPrim += w;
-                }
-            });
-
-            let avgEspPond = sumLbsTiempos > 0 ? (sumEspPond / sumLbsTiempos) : 0;
-            let avgEspPrim = countEspPrim > 0 ? (sumEspPrim / countEspPrim) : 0;
-
-            document.getElementById('kpi-esp-ponderada').innerText = lotesConTiempos.length > 0 ? `${avgEspPond.toFixed(1)} h` : "Sin datos";
-            document.getElementById('kpi-esp-primer').innerText = lotesConTiempos.length > 0 ? `1er Ingreso Convoy 1: ${avgEspPrim.toFixed(1)} h` : "Carga INFROMACION RECEPCION.csv";
-
-            document.getElementById('kpi-cal-fresco').innerText = `${pctFresco.toFixed(1)}%`;
-            document.getElementById('kpi-cal-fresco-sub').innerText = `${sumLbsCal.toLocaleString('en-US',{maximumFractionDigits:0})} lbs muestreadas`;
-
-            document.getElementById('kpi-cal-flac-cf').innerText = `${(pctFlacido + pctCabFloja).toFixed(1)}%`;
-            document.getElementById('kpi-cal-flac-cf-sub').innerText = `Flácido: ${pctFlacido.toFixed(1)}% | Cab. Floja: ${pctCabFloja.toFixed(1)}%`;
-
-            document.getElementById('kpi-cal-cd-mel').innerText = `${(pctCabDesp + pctMelanosis).toFixed(1)}%`;
-            document.getElementById('kpi-cal-cd-mel-sub').innerText = `Cab. Desp: ${pctCabDesp.toFixed(1)}% | Melanosis: ${pctMelanosis.toFixed(1)}%`;
-
-            // 2. Gráfico 1: Deterioro por Rangos de Espera FIFO
-            const rangos = [
-                { label: '< 4h', min: 0, max: 4, lbs: 0, lotes: 0, fresco: 0, flacido: 0, cabFloja: 0, cabDesp: 0, melanosis: 0 },
-                { label: '4 - 8h', min: 4, max: 8, lbs: 0, lotes: 0, fresco: 0, flacido: 0, cabFloja: 0, cabDesp: 0, melanosis: 0 },
-                { label: '8 - 12h', min: 8, max: 12, lbs: 0, lotes: 0, fresco: 0, flacido: 0, cabFloja: 0, cabDesp: 0, melanosis: 0 },
-                { label: '> 12h', min: 12, max: 999, lbs: 0, lotes: 0, fresco: 0, flacido: 0, cabFloja: 0, cabDesp: 0, melanosis: 0 }
-            ];
-
-            lotesCruzados.forEach(d => {
-                let h = d.Espera_Ponderada_Hrs;
-                let w = d.Lbs_Muestreadas_Meta || 1;
-                let r = rangos.find(rng => h >= rng.min && h < rng.max) || rangos[3];
-                r.lotes++;
-                r.lbs += w;
-                r.fresco += d.Perc_Fresco * w;
-                r.flacido += d.Perc_Flacido * w;
-                r.cabFloja += d.Perc_Cab_Floja * w;
-                r.cabDesp += d.Perc_Cab_Desp * w;
-                r.melanosis += d.Perc_Melanosis * w;
-            });
-
-            createChart('chartEsperaRangos', {
-                type: 'bar',
-                data: {
-                    labels: rangos.map(r => `${r.label} (${r.lotes} lotes)`),
-                    datasets: [
-                        { label: '% Fresco y Sano', data: rangos.map(r => r.lbs > 0 ? +(r.fresco / r.lbs).toFixed(1) : 0), backgroundColor: '#10b981', yAxisID: 'y' },
-                        { label: '% Flácido', data: rangos.map(r => r.lbs > 0 ? +(r.flacido / r.lbs).toFixed(1) : 0), backgroundColor: '#f59e0b', yAxisID: 'y1' },
-                        { label: '% Cabeza Floja', data: rangos.map(r => r.lbs > 0 ? +(r.cabFloja / r.lbs).toFixed(1) : 0), backgroundColor: '#fb923c', yAxisID: 'y1' },
-                        { label: '% Cabeza Desprendida', data: rangos.map(r => r.lbs > 0 ? +(r.cabDesp / r.lbs).toFixed(1) : 0), backgroundColor: '#e11d48', yAxisID: 'y1' },
-                        { label: '% Melanosis', data: rangos.map(r => r.lbs > 0 ? +(r.melanosis / r.lbs).toFixed(1) : 0), backgroundColor: '#4f46e5', yAxisID: 'y1' }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    scales: {
-                        y: {
-                            type: 'linear', position: 'left', beginAtZero: true, max: 100,
-                            title: { display: true, text: '% Fresco y Sano', font: { weight: 'bold' } }
-                        },
-                        y1: {
-                            type: 'linear', position: 'right', beginAtZero: true,
-                            grid: { drawOnChartArea: false },
-                            title: { display: true, text: '% Defectos Físicos', font: { weight: 'bold' } }
-                        }
-                    },
-                    plugins: { legend: { position: 'bottom' } }
-                }
-            });
-
-            // 3. Gráfico 2: Comparativa Lotes Directos vs Lotes Fraccionados
-            const gruposFlujo = {
-                directo: { label: 'Lotes Directos (1 Turno)', lbs: 0, lotes: 0, esp: 0, fresco: 0, flacido: 0, cabFloja: 0, cabDesp: 0, melanosis: 0 },
-                fracc: { label: 'Lotes Fraccionados (Día/Noche)', lbs: 0, lotes: 0, esp: 0, fresco: 0, flacido: 0, cabFloja: 0, cabDesp: 0, melanosis: 0 }
-            };
-
-            lotesCruzados.forEach(d => {
-                let g = d.Es_Fraccionado ? gruposFlujo.fracc : gruposFlujo.directo;
-                let w = d.Lbs_Muestreadas_Meta || 1;
-                g.lotes++;
-                g.lbs += w;
-                g.esp += d.Espera_Ponderada_Hrs * w;
-                g.fresco += d.Perc_Fresco * w;
-                g.flacido += d.Perc_Flacido * w;
-                g.cabFloja += d.Perc_Cab_Floja * w;
-                g.cabDesp += d.Perc_Cab_Desp * w;
-                g.melanosis += d.Perc_Melanosis * w;
-            });
-
-            let espDir = gruposFlujo.directo.lbs > 0 ? (gruposFlujo.directo.esp / gruposFlujo.directo.lbs).toFixed(1) : '0.0';
-            let espFra = gruposFlujo.fracc.lbs > 0 ? (gruposFlujo.fracc.esp / gruposFlujo.fracc.lbs).toFixed(1) : '0.0';
-            document.getElementById('subtitulo-fraccionamiento').innerText = 
-                `Directos (${gruposFlujo.directo.lotes} lotes, ${espDir}h espera FIFO) vs. Fraccionados (${gruposFlujo.fracc.lotes} lotes, ${espFra}h espera FIFO)`;
-
-            createChart('chartFlujoTurnos', {
-                type: 'bar',
-                data: {
-                    labels: ['Espera FIFO (h)', '% Fresco y Sano', '% Flácido', '% Cabeza Floja', '% Cab. Desprendida', '% Melanosis'],
-                    datasets: [
-                        {
-                            label: `Directos (${gruposFlujo.directo.lotes} lotes)`,
-                            backgroundColor: '#0d9488',
-                            data: [
-                                gruposFlujo.directo.lbs > 0 ? +(gruposFlujo.directo.esp / gruposFlujo.directo.lbs).toFixed(1) : 0,
-                                gruposFlujo.directo.lbs > 0 ? +(gruposFlujo.directo.fresco / gruposFlujo.directo.lbs).toFixed(1) : 0,
-                                gruposFlujo.directo.lbs > 0 ? +(gruposFlujo.directo.flacido / gruposFlujo.directo.lbs).toFixed(1) : 0,
-                                gruposFlujo.directo.lbs > 0 ? +(gruposFlujo.directo.cabFloja / gruposFlujo.directo.lbs).toFixed(1) : 0,
-                                gruposFlujo.directo.lbs > 0 ? +(gruposFlujo.directo.cabDesp / gruposFlujo.directo.lbs).toFixed(1) : 0,
-                                gruposFlujo.directo.lbs > 0 ? +(gruposFlujo.directo.melanosis / gruposFlujo.directo.lbs).toFixed(1) : 0
-                            ]
-                        },
-                        {
-                            label: `Fraccionados Día/Noche (${gruposFlujo.fracc.lotes} lotes)`,
-                            backgroundColor: '#6366f1',
-                            data: [
-                                gruposFlujo.fracc.lbs > 0 ? +(gruposFlujo.fracc.esp / gruposFlujo.fracc.lbs).toFixed(1) : 0,
-                                gruposFlujo.fracc.lbs > 0 ? +(gruposFlujo.fracc.fresco / gruposFlujo.fracc.lbs).toFixed(1) : 0,
-                                gruposFlujo.fracc.lbs > 0 ? +(gruposFlujo.fracc.flacido / gruposFlujo.fracc.lbs).toFixed(1) : 0,
-                                gruposFlujo.fracc.lbs > 0 ? +(gruposFlujo.fracc.cabFloja / gruposFlujo.fracc.lbs).toFixed(1) : 0,
-                                gruposFlujo.fracc.lbs > 0 ? +(gruposFlujo.fracc.cabDesp / gruposFlujo.fracc.lbs).toFixed(1) : 0,
-                                gruposFlujo.fracc.lbs > 0 ? +(gruposFlujo.fracc.melanosis / gruposFlujo.fracc.lbs).toFixed(1) : 0
-                            ]
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { position: 'bottom' } },
-                    scales: { y: { beginAtZero: true } }
-                }
-            });
-
-            // 4. Gráfico 3 Interactivo: Dispersión Espera FIFO vs. % Fresco y Sano, % Flácido y % Cabeza Floja
-            let ptsFresco = [];
-            let ptsFlacido = [];
-            let ptsCabFloja = [];
-            let maxHora = 24;
-
-            lotesCruzados.forEach(d => {
-                let hrs = +(d.Espera_Ponderada_Hrs.toFixed(2));
-                if (hrs > maxHora) maxHora = Math.ceil(hrs);
-                let metaInfo = {
-                    lote: d.Lote,
-                    camaronera: d.Camaronera_Oficial,
-                    piscina: d.Piscina || '-',
-                    lbs: d.Lbs_Muestreadas_Meta || d.Lbs_Recibidas_Recep || 0
-                };
-                ptsFresco.push({ x: hrs, y: +(d.Perc_Fresco.toFixed(2)), ...metaInfo });
-                ptsFlacido.push({ x: hrs, y: +(d.Perc_Flacido.toFixed(2)), ...metaInfo });
-                ptsCabFloja.push({ x: hrs, y: +(d.Perc_Cab_Floja.toFixed(2)), ...metaInfo });
-            });
-
-            let trendFresco = calcLinearTrend(ptsFresco, maxHora);
-            let trendFlacido = calcLinearTrend(ptsFlacido, maxHora);
-            let trendCabFloja = calcLinearTrend(ptsCabFloja, maxHora);
-
-            let statsEl = document.getElementById('scatter-stats-summary');
-            if (statsEl) {
-                if (trendFlacido.slope !== undefined && trendCabFloja.slope !== undefined) {
-                    let sFres = (trendFresco.slope >= 0 ? '+' : '') + trendFresco.slope.toFixed(2) + '%/h';
-                    let sFlac = (trendFlacido.slope >= 0 ? '+' : '') + trendFlacido.slope.toFixed(2) + '%/h';
-                    let sCab = (trendCabFloja.slope >= 0 ? '+' : '') + trendCabFloja.slope.toFixed(2) + '%/h';
-                    statsEl.innerText = `Fresco: ${sFres} | Flácido: ${sFlac} | Cab. Floja: ${sCab} (${ptsFlacido.length} lotes)`;
-                } else {
-                    statsEl.innerText = `Datos insuficientes para regresión (${ptsFlacido.length} lotes)`;
-                }
-            }
-
-            let scatterDatasets = [
-                {
-                    type: 'scatter',
-                    label: '% Fresco y Sano',
-                    data: ptsFresco,
-                    yAxisID: 'yFresco',
-                    backgroundColor: '#10b981',
-                    borderColor: '#6ee7b7',
-                    borderWidth: 1,
-                    pointRadius: 5,
-                    pointHoverRadius: 8,
-                    order: 2
-                },
-                {
-                    type: 'scatter',
-                    label: '% Flácido',
-                    data: ptsFlacido,
-                    yAxisID: 'yDefectos',
-                    backgroundColor: '#0284c7',
-                    borderColor: '#38bdf8',
-                    borderWidth: 1,
-                    pointRadius: 5,
-                    pointHoverRadius: 8,
-                    order: 2
-                },
-                {
-                    type: 'scatter',
-                    label: '% Cabeza Floja',
-                    data: ptsCabFloja,
-                    yAxisID: 'yDefectos',
-                    backgroundColor: '#ea580c',
-                    borderColor: '#fb923c',
-                    borderWidth: 1,
-                    pointRadius: 5,
-                    pointHoverRadius: 8,
-                    order: 2
-                }
-            ];
-
-            if (trendFresco.linePoints && trendFresco.linePoints.length === 2) {
-                scatterDatasets.push({
-                    type: 'line',
-                    label: 'Tendencia % Fresco y Sano',
-                    data: trendFresco.linePoints,
-                    yAxisID: 'yFresco',
-                    borderColor: '#34d399',
-                    borderWidth: 2,
-                    borderDash: [6, 5],
-                    pointRadius: 0,
-                    pointHoverRadius: 0,
-                    fill: false,
-                    tension: 0,
-                    order: 1
-                });
-            }
-
-            if (trendFlacido.linePoints && trendFlacido.linePoints.length === 2) {
-                scatterDatasets.push({
-                    type: 'line',
-                    label: 'Tendencia % Flácido',
-                    data: trendFlacido.linePoints,
-                    yAxisID: 'yDefectos',
-                    borderColor: '#7dd3fc',
-                    borderWidth: 2,
-                    borderDash: [6, 5],
-                    pointRadius: 0,
-                    pointHoverRadius: 0,
-                    fill: false,
-                    tension: 0,
-                    order: 1
-                });
-            }
-
-            if (trendCabFloja.linePoints && trendCabFloja.linePoints.length === 2) {
-                scatterDatasets.push({
-                    type: 'line',
-                    label: 'Tendencia % Cabeza Floja',
-                    data: trendCabFloja.linePoints,
-                    yAxisID: 'yDefectos',
-                    borderColor: '#fdba74',
-                    borderWidth: 2,
-                    borderDash: [6, 5],
-                    pointRadius: 0,
-                    pointHoverRadius: 0,
-                    fill: false,
-                    tension: 0,
-                    order: 1
-                });
-            }
-
-            createChart('chartScatterFlacidez', {
-                type: 'scatter',
-                data: { datasets: scatterDatasets },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'nearest', intersect: true },
-                    onClick: (event, elements, chart) => {
-                        if (elements && elements.length > 0) {
-                            let el = elements[0];
-                            let ds = chart.data.datasets[el.datasetIndex];
-                            let pt = ds && ds.data ? ds.data[el.index] : null;
-                            if (pt && pt.lote) {
-                                selectScatterLote(pt.lote);
-                            }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            type: 'linear',
-                            position: 'bottom',
-                            min: 0,
-                            suggestedMax: maxHora,
-                            ticks: { color: '#cbd5e1', stepSize: 2 },
-                            grid: { color: 'rgba(148, 163, 184, 0.15)' },
-                            title: { display: true, text: 'Horas de Espera (FIFO)', color: '#f1f5f9', font: { weight: 'bold', size: 12 } }
-                        },
-                        yDefectos: {
-                            type: 'linear',
-                            position: 'left',
-                            beginAtZero: true,
-                            ticks: { color: '#7dd3fc' },
-                            grid: { color: 'rgba(148, 163, 184, 0.15)' },
-                            title: { display: true, text: '% Flácido y Cabeza Floja', color: '#7dd3fc', font: { weight: 'bold', size: 12 } }
-                        },
-                        yFresco: {
-                            type: 'linear',
-                            position: 'right',
-                            beginAtZero: true,
-                            max: 100,
-                            ticks: { color: '#6ee7b7' },
-                            grid: { drawOnChartArea: false },
-                            title: { display: true, text: '% Fresco y Sano', color: '#6ee7b7', font: { weight: 'bold', size: 12 } }
-                        }
-                    },
-                    plugins: {
-                        legend: {
-                            position: 'top',
-                            labels: {
-                                color: '#f1f5f9',
-                                usePointStyle: true,
-                                filter: (item) => !item.text.startsWith('Tendencia')
-                            }
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: (ctx) => {
-                                    let raw = ctx.raw;
-                                    if (!raw.lote) return `${ctx.dataset.label}: ${raw.y}% (${raw.x} h)`;
-                                    return [
-                                        `${ctx.dataset.label}: ${raw.y.toFixed(1)}% | Espera FIFO: ${raw.x.toFixed(1)} h`,
-                                        `Lote: ${raw.lote} (${raw.camaronera} - Pisc. ${raw.piscina})`,
-                                        `Libras Muestreadas: ${raw.lbs.toLocaleString('en-US', {maximumFractionDigits: 0})} lb (Clic para filtrar lote)`
-                                    ];
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-
-            let scatterCanvas = document.getElementById('chartScatterFlacidez');
-            if (scatterCanvas) {
-                scatterCanvas.ondblclick = function() {
-                    clearScatterSelection(true);
-                };
-            }
-
-            // 5. TABLA: Monitoreo Recepción FIFO y Defectos por Lote
-            if (lotesTab5.length === 0) {
-                document.getElementById('tbody-recep-lotes').innerHTML = 
-                    '<tr><td colspan="18" class="text-center py-8 text-slate-500 font-semibold">No hay lotes de INFROMACION RECEPCION.csv para los filtros seleccionados.</td></tr>';
+            if (total === 0) {
+                document.getElementById('kpiPromedio').textContent = '0.00';
+                document.getElementById('kpiMaxMin').textContent = 'Mín: 0 | Máx: 0';
+                document.getElementById('kpiAlertaPct').textContent = '0.0%';
+                document.getElementById('kpiAlertaCount').textContent = '0 muestras';
+                document.getElementById('kpiTat').textContent = '0 min';
                 return;
             }
 
-            let lotesOrdenados = [...lotesTab5].sort((a, b) => {
-                if (a.Fecha_ISO !== b.Fecha_ISO) return b.Fecha_ISO.localeCompare(a.Fecha_ISO);
-                return b.Lote.localeCompare(a.Lote);
-            });
+            const vals = data.map(d => d.resultado);
+            const sum = vals.reduce((a, b) => a + b, 0);
+            const avg = sum / total;
+            const min = Math.min(...vals);
+            const max = Math.max(...vals);
 
-            document.getElementById('tbody-recep-lotes').innerHTML = lotesOrdenados.map(d => {
-                let hrsVal = d.Espera_Ponderada_Hrs;
-                let esperaBadge = '<span class="text-slate-400 text-xs">-</span>';
-                if (d.Enviado_AG) {
-                    esperaBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-bold text-xs bg-purple-50 text-purple-800 border-purple-200">
-                        <i class="fa-solid fa-truck-fast text-[10px]"></i> Enviado a AG
-                    </span>`;
-                } else if (hrsVal !== null && !isNaN(hrsVal)) {
-                    let badgeStyle = hrsVal <= 4
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : (hrsVal <= 8
-                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : 'bg-rose-50 text-rose-700 border-rose-200');
-                    esperaBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-bold text-xs ${badgeStyle}">
-                        <i class="fa-solid fa-hourglass-half text-[10px]"></i> ${formatHorasMinutos(hrsVal)}
-                    </span>`;
-                }
+            document.getElementById('kpiPromedio').textContent = avg.toFixed(2);
+            document.getElementById('kpiMaxMin').textContent = `Mín: ${min.toFixed(1)} | Máx: ${max.toFixed(1)}`;
 
-                let horaLlegBadge = d.Hora_Llegada_Display !== '-'
-                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-mono font-semibold text-xs">
-                        <i class="fa-regular fa-clock text-[10px]"></i> ${d.Hora_Llegada_Display}
-                       </span>`
-                    : '<span class="text-slate-400 text-xs">-</span>';
+            const alertas = data.filter(d => d.resultado > threshold).length;
+            const pctAlerta = (alertas / total) * 100;
+            document.getElementById('kpiAlertaPct').textContent = `${pctAlerta.toFixed(1)}%`;
+            document.getElementById('kpiAlertaCount').textContent = `${alertas} muestras > ${threshold}`;
 
-                let cosechaBadge = '-';
-                if (d.Enviado_AG) {
-                    cosechaBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300 font-bold text-[11px]">
-                        <i class="fa-solid fa-share"></i> Enviado a AG
-                    </span>`;
-                } else if (d.Cosecha && d.Cosecha !== '-') {
-                    cosechaBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-50 text-cyan-800 border border-cyan-200 font-semibold text-[11px]">
-                        ${d.Cosecha.toUpperCase().includes('HIELO') ? '<i class="fa-regular fa-snowflake"></i>' : ''} ${d.Cosecha}
-                       </span>`;
-                }
-
-                let lbsRec = d.Lbs_Recibidas_Recep || 0;
-                let lbsProc = d.Enviado_AG ? (d.Lbs_Enviadas_Descabezar || 0) : (d.Lbs_Procesadas_Recep || 0);
-                let lbsPend = d.Lbs_Pendientes_Patio || 0;
-
-                let manchaTotal = (d.Mancha_Leve || 0) + (d.Mancha_Fuerte || 0);
-                let frescoColor = !d.Has_Meta ? 'text-slate-400' : (d.Perc_Fresco >= 60 ? 'text-emerald-700 font-bold' : (d.Perc_Fresco >= 46 ? 'text-amber-700 font-bold' : 'text-rose-700 font-bold'));
-
-                return `<tr class="hover:bg-slate-50 transition">
-                    <td>
-                        <span class="inline-block bg-sky-50 text-sky-700 border border-sky-200 font-mono font-bold px-2.5 py-0.5 rounded text-xs">
-                            ${d.Lote}
-                        </span>
-                    </td>
-                    <td class="font-bold text-slate-800">${d.Camaronera_Oficial}</td>
-                    <td class="font-medium text-slate-600">${d.Piscina || '-'}</td>
-                    <td>${cosechaBadge}</td>
-                    <td class="font-mono text-xs text-slate-600">${d.Fecha_Display}</td>
-                    <td>${horaLlegBadge}</td>
-                    <td class="font-mono text-xs text-slate-700 font-medium">${d.Hora_Proceso_Display}</td>
-                    <td>${esperaBadge}</td>
-                    <td class="font-mono text-right text-slate-700">${lbsRec > 0 ? lbsRec.toLocaleString('en-US', {maximumFractionDigits:0}) : '-'}</td>
-                    <td class="font-mono text-right font-semibold text-slate-800">${lbsProc > 0 ? lbsProc.toLocaleString('en-US', {maximumFractionDigits:0}) : '0'}</td>
-                    <td class="font-mono text-right font-semibold ${lbsPend > 0 ? 'text-amber-700' : 'text-slate-400'}">${lbsPend > 0 ? lbsPend.toLocaleString('en-US', {maximumFractionDigits:0}) : '0'}</td>
-                    <td class="text-right bg-emerald-50/30 ${frescoColor}">${d.Has_Meta ? d.Perc_Fresco.toFixed(1) + '%' : '-'}</td>
-                    <td class="text-right font-semibold ${d.Perc_Flacido > 10 ? 'text-amber-700' : 'text-slate-700'}">${d.Has_Meta ? d.Perc_Flacido.toFixed(1) + '%' : '-'}</td>
-                    <td class="text-right font-semibold ${d.Perc_Cab_Floja > 10 ? 'text-amber-800' : 'text-slate-700'}">${d.Has_Meta ? d.Perc_Cab_Floja.toFixed(1) + '%' : '-'}</td>
-                    <td class="text-right font-bold ${d.Perc_Cab_Desp > 3 ? 'text-rose-700' : 'text-slate-700'}">${d.Has_Meta ? d.Perc_Cab_Desp.toFixed(1) + '%' : '-'}</td>
-                    <td class="text-right font-bold ${d.Perc_Melanosis > 3 ? 'text-indigo-700' : 'text-slate-700'}">${d.Has_Meta ? d.Perc_Melanosis.toFixed(1) + '%' : '-'}</td>
-                    <td class="text-right text-slate-600">${d.Has_Meta ? manchaTotal.toFixed(1) + '%' : '-'}</td>
-                    <td class="text-right text-slate-600">${d.Has_Meta ? d.Bact_Leve.toFixed(1) + '%' : '-'}</td>
-                </tr>`;
-            }).join('');
-
-            filterRecepLoteTable();
+            const tats = data.map(d => d.tat).filter(t => t !== null);
+            const avgTat = tats.length ? (tats.reduce((a, b) => a + b, 0) / tats.length) : 0;
+            document.getElementById('kpiTat').textContent = `${avgTat.toFixed(1)} min`;
         }
 
-        function filterRecepLoteTable() {
-            let inputEl = document.getElementById("searchLoteRecep");
-            if (!inputEl) return;
-            let filter = inputEl.value.toUpperCase().trim();
-            let tbody = document.getElementById("tbody-recep-lotes");
-            if (!tbody) return;
-            let trs = tbody.getElementsByTagName("tr");
-            for (let i = 0; i < trs.length; i++) {
-                let tds = trs[i].getElementsByTagName("td");
-                if (tds.length >= 4) {
-                    let textMatch = (tds[0].innerText + " " + tds[1].innerText + " " + tds[2].innerText + " " + tds[3].innerText).toUpperCase();
-                    trs[i].style.display = textMatch.indexOf(filter) > -1 ? "" : "none";
-                }
-            }
+        function renderChart(id, config) {
+            if (charts[id]) charts[id].destroy();
+            const ctx = document.getElementById(id).getContext('2d');
+            charts[id] = new Chart(ctx, config);
         }
 
-        function renderSaboresTab(data, activePlugins) {
-            let lbsRecibidasGlobal = 0;
-            let lbsEvalEnteroGlobal = 0;
-            
-            let lbsCaract = 0, lbsComb = 0, lbsTierra = 0, lbsChoclo = 0, lbsGallinaza = 0, lbsMangle = 0;
-            let lotesConCombustible = 0;
-
-            let provSabores = {};
-            let trendMap = {};
-
+        function updateCharts(data, threshold) {
+            // 1. Evolución Temporal por Fecha
+            const byDate = {};
             data.forEach(d => {
-                let lbsLote = d.Libras_Recibidas_Sabores || d.Libras_Recibidas || 0;
-                lbsRecibidasGlobal += lbsLote;
+                if (!d.fechaISO) return;
+                if (!byDate[d.fechaISO]) byDate[d.fechaISO] = [];
+                byDate[d.fechaISO].push(d.resultado);
+            });
+            const sortedDates = Object.keys(byDate).sort();
+            const dailyAvg = sortedDates.map(dt => (byDate[dt].reduce((a, b) => a + b, 0) / byDate[dt].length).toFixed(2));
+            const dailyMax = sortedDates.map(dt => Math.max(...byDate[dt]).toFixed(2));
+            const limitLine = sortedDates.map(() => threshold);
 
-                let totalSabEntero = d.Sabor_Caract + d.Comb_Entero_Total + d.Tierra_Entero_Total + d.Otros_Sabores;
-                
-                let l_caract    = (d.Sabor_Caract / 100) * lbsLote;
-                let l_combEnt   = (d.Comb_Entero_Total / 100) * lbsLote;
-                let l_cml       = (d.CML / 100) * lbsLote;
-                let l_cl        = (d.CL / 100) * lbsLote;
-                let l_cf        = (d.CF / 100) * lbsLote;
-                let l_combCola  = (d.Comb_Cola / 100) * lbsLote;
-                let l_tierra    = (d.Tierra_Entero_Total / 100) * lbsLote;
-                let l_choclo    = (d.Choclo_Total / 100) * lbsLote;
-                let l_gallinaza = (d.Gallinaza_Total / 100) * lbsLote;
-                let l_mangle    = (d.Mangle_Total / 100) * lbsLote;
-
-                if (totalSabEntero > 0) {
-                    lbsEvalEnteroGlobal += lbsLote;
-                    lbsCaract    += l_caract;
-                    lbsComb      += l_combEnt;
-                    lbsTierra    += l_tierra;
-                    lbsChoclo    += l_choclo;
-                    lbsGallinaza += l_gallinaza;
-                    lbsMangle    += l_mangle;
-                }
-
-                if (d.Comb_Entero_Total > 0 || d.Comb_Cola > 0) {
-                    lotesConCombustible++;
-                }
-
-                let cam = d.Camaronera_Oficial;
-                if (cam && cam !== "Desconocida" && (lbsLote > 0 || totalSabEntero > 0)) {
-                    if (!provSabores[cam]) {
-                        provSabores[cam] = {
-                            nombre: cam, lotes: 0, lotesComb: 0,
-                            lbsTotal: 0, lbsEntero: 0,
-                            lbsCaract: 0, lbsCombEnt: 0, lbsCML: 0, lbsCL: 0, lbsCF: 0, lbsCombCola: 0,
-                            lbsTierra: 0, lbsChoclo: 0, lbsOtrosMG: 0,
-                            frescoSuma: 0, lbsMeta: 0
-                        };
-                    }
-                    let p = provSabores[cam];
-                    p.lotes++;
-                    p.lbsTotal += lbsLote;
-                    if (d.Comb_Entero_Total > 0 || d.Comb_Cola > 0) p.lotesComb++;
-                    p.lbsCombCola += l_combCola;
-
-                    if (d.Has_Meta) {
-                        let wMeta = d.Lbs_Muestreadas_Meta || lbsLote || 1;
-                        p.frescoSuma += d.Perc_Fresco * wMeta;
-                        p.lbsMeta += wMeta;
-                    }
-
-                    if (totalSabEntero > 0) {
-                        p.lbsEntero   += lbsLote;
-                        p.lbsCaract   += l_caract;
-                        p.lbsCombEnt  += l_combEnt;
-                        p.lbsCML      += l_cml;
-                        p.lbsCL       += l_cl;
-                        p.lbsCF       += l_cf;
-                        p.lbsTierra   += l_tierra;
-                        p.lbsChoclo   += l_choclo;
-                        p.lbsOtrosMG  += (l_gallinaza + l_mangle);
-                    }
-                }
-
-                if (d.Fecha_ISO && d.Fecha_ISO.length === 10) {
-                    let yr = parseInt(d.Fecha_ISO.substring(0, 4), 10);
-                    if (isValidOperationalYear(yr)) {
-                        if (!trendMap[d.Fecha_ISO]) {
-                            trendMap[d.Fecha_ISO] = { 
-                                fecha: d.Fecha_ISO, 
-                                lbsTotal: 0, lbsEntero: 0,
-                                lbsCombEnt: 0, lbsCML: 0, lbsCL: 0, lbsCF: 0, lbsCombCola: 0,
-                                lbsTierra: 0, lbsChoclo: 0, lbsMangle: 0, lbsGallinaza: 0,
-                                lotesComb: 0, lotesTotal: 0
-                            };
+            renderChart('chartTimeline', {
+                type: 'line',
+                data: {
+                    labels: sortedDates,
+                    datasets: [
+                        {
+                            label: 'Promedio Diario',
+                            data: dailyAvg,
+                            borderColor: '#0f4c81',
+                            backgroundColor: 'rgba(15, 76, 129, 0.12)',
+                            fill: true,
+                            tension: 0.3,
+                            borderWidth: 2.5
+                        },
+                        {
+                            label: 'Máximo Diario',
+                            data: dailyMax,
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'transparent',
+                            borderDash: [4, 4],
+                            tension: 0.2,
+                            borderWidth: 2
+                        },
+                        {
+                            label: `Límite Alerta (${threshold})`,
+                            data: limitLine,
+                            borderColor: '#dc2626',
+                            pointRadius: 0,
+                            borderWidth: 1.5
                         }
-                        let t = trendMap[d.Fecha_ISO];
-                        t.lotesTotal++;
-                        t.lbsTotal += lbsLote;
-                        t.lbsCombCola += l_combCola;
-                        if (d.Comb_Entero_Total > 0 || d.Comb_Cola > 0) t.lotesComb++;
-
-                        if (totalSabEntero > 0) {
-                            t.lbsEntero    += lbsLote;
-                            t.lbsCombEnt   += l_combEnt;
-                            t.lbsCML       += l_cml;
-                            t.lbsCL        += l_cl;
-                            t.lbsCF        += l_cf;
-                            t.lbsTierra    += l_tierra;
-                            t.lbsChoclo    += l_choclo;
-                            t.lbsMangle    += l_mangle;
-                            t.lbsGallinaza += l_gallinaza;
-                        }
-                    }
-                }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
             });
 
-            let baseLbs = lbsEvalEnteroGlobal > 0 ? lbsEvalEnteroGlobal : (lbsRecibidasGlobal || 1);
-            let pctCaract    = (lbsCaract / baseLbs) * 100;
-            let pctComb      = (lbsComb / baseLbs) * 100;
-            let pctTierra    = (lbsTierra / baseLbs) * 100;
-            let pctChoclo    = (lbsChoclo / baseLbs) * 100;
-            let pctMangle    = (lbsMangle / baseLbs) * 100;
-            let pctGallinaza = (lbsGallinaza / baseLbs) * 100;
-            let lbsOtrosTot  = lbsChoclo + lbsMangle + lbsGallinaza;
-            let pctOtrosTot  = (lbsOtrosTot / baseLbs) * 100;
+            // 2. Top 10 Camaroneras
+            const byCam = {};
+            data.forEach(d => {
+                if (!byCam[d.camaronera]) byCam[d.camaronera] = [];
+                byCam[d.camaronera].push(d.resultado);
+            });
+            const camRanking = Object.entries(byCam)
+                .map(([name, arr]) => ({ name, avg: arr.reduce((a, b) => a + b, 0) / arr.length, count: arr.length }))
+                .sort((a, b) => b.avg - a.avg)
+                .slice(0, 10);
 
-            document.getElementById('kpi-sab-caract').innerText = pctCaract.toFixed(1) + "%";
-            document.getElementById('kpi-sab-caract-sub').innerText = `${lbsCaract.toLocaleString('en-US',{maximumFractionDigits:0})} lbs de ${baseLbs.toLocaleString('en-US',{maximumFractionDigits:0})} lbs`;
-            
-            document.getElementById('kpi-sab-comb').innerText = pctComb.toFixed(2) + "%";
-            document.getElementById('kpi-sab-comb-sub').innerText = `${lbsComb.toLocaleString('en-US',{maximumFractionDigits:0})} lbs afectadas (${lotesConCombustible} lotes)`;
-            
-            document.getElementById('kpi-sab-tierra').innerText = pctTierra.toFixed(1) + "%";
-            document.getElementById('kpi-sab-tierra-sub').innerText = `${lbsTierra.toLocaleString('en-US',{maximumFractionDigits:0})} lbs (TML + TL + TF)`;
-            
-            document.getElementById('kpi-sab-otros').innerText = pctOtrosTot.toFixed(1) + "%";
-            document.getElementById('kpi-sab-otros-sub').innerText = `${lbsOtrosTot.toLocaleString('en-US',{maximumFractionDigits:0})} lbs recibidas`;
-
-            const pieLbsValues = [lbsCaract, lbsTierra, lbsComb, lbsChoclo, lbsMangle, lbsGallinaza];
-            createChart('chartSaboresPie', {
-                type: 'doughnut',
-                plugins: activePlugins,
+            renderChart('chartCamaroneras', {
+                type: 'bar',
                 data: {
-                    labels: ['Característico', 'Tierra', 'Combustible', 'Choclo', 'Mangle', 'Gallinaza'],
+                    labels: camRanking.map(c => `${c.name} (n=${c.count})`),
                     datasets: [{
-                        data: [pctCaract, pctTierra, pctComb, pctChoclo, pctMangle, pctGallinaza],
-                        backgroundColor: ['#10b981', '#f59e0b', '#4f46e5', '#eab308', '#8b5cf6', '#ec4899'],
-                        borderWidth: 2
+                        label: 'Residual Promedio',
+                        data: camRanking.map(c => c.avg.toFixed(2)),
+                        backgroundColor: '#0284c7',
+                        borderRadius: 5
+                    }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+            });
+
+            // 3. Método Analítico y Turno
+            const metodos = [...new Set(data.map(d => d.metodo))];
+            const turnos = [...new Set(data.map(d => d.turno))];
+            const colors = ['#0f4c81', '#0284c7', '#f59e0b', '#16a34a'];
+
+            const datasetsTurno = turnos.map((t, idx) => ({
+                label: t,
+                data: metodos.map(m => {
+                    const sub = data.filter(d => d.metodo === m && d.turno === t);
+                    return sub.length ? (sub.reduce((a, b) => a + b.resultado, 0) / sub.length).toFixed(2) : 0;
+                }),
+                backgroundColor: colors[idx % colors.length],
+                borderRadius: 4
+            }));
+
+            renderChart('chartMetodoTurno', {
+                type: 'bar',
+                data: { labels: metodos, datasets: datasetsTurno },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // 4. Dispersión Gramaje vs Resultado
+            const scatterPoints = data
+                .filter(d => d.gramaje > 0)
+                .map(d => ({ x: d.gramaje, y: d.resultado }));
+
+            renderChart('chartScatter', {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Muestras (Gramaje vs Residual)',
+                        data: scatterPoints,
+                        backgroundColor: 'rgba(2, 132, 199, 0.55)'
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'right' },
-                        datalabels: {
-                            color: '#fff',
-                            font: { weight: 'bold', size: 11 },
-                            formatter: (val) => val >= 1.5 ? val.toFixed(1) + '%' : ''
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: (ctx) => {
-                                    let pct = ctx.raw.toFixed(2) + '%';
-                                    let lbs = (pieLbsValues[ctx.dataIndex] || 0).toLocaleString('en-US', {maximumFractionDigits: 0}) + ' lbs';
-                                    return `${ctx.label}: ${pct} (${lbs})`;
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-
-            let rankSabores = Object.values(provSabores)
-                .filter(p => p.lbsTotal > 0 || p.lbsEntero > 0)
-                .map(p => {
-                    let pEnt = p.lbsEntero > 0 ? p.lbsEntero : (p.lbsTotal || 1);
-                    let pTot = p.lbsTotal > 0 ? p.lbsTotal : 1;
-                    let hasEntero = p.lbsEntero > 0;
-
-                    let lbsCombUnificado = p.lbsCombEnt + p.lbsCombCola;
-                    let pctCombUnificado = (lbsCombUnificado / pTot) * 100;
-                    let pctFresco = p.lbsMeta > 0 ? (p.frescoSuma / p.lbsMeta) : null;
-
-                    return {
-                        nombre: p.nombre,
-                        lotes: p.lotes,
-                        lbsTotal: p.lbsTotal,
-                        lotesComb: p.lotesComb,
-                        hasEntero: hasEntero,
-                        pctFresco: pctFresco,
-                        pctCaract: hasEntero ? (p.lbsCaract / pEnt) * 100 : 0,
-                        pctCombEnt: hasEntero ? (p.lbsCombEnt / pEnt) * 100 : 0,
-                        lbsCombEnt: p.lbsCombEnt,
-                        lbsCombUnificado: lbsCombUnificado,
-                        pctCombUnificado: pctCombUnificado,
-                        pctCML: hasEntero ? (p.lbsCML / pEnt) * 100 : 0,
-                        pctCL: hasEntero ? (p.lbsCL / pEnt) * 100 : 0,
-                        pctCF: hasEntero ? (p.lbsCF / pEnt) * 100 : 0,
-                        pctCombCola: (p.lbsCombCola / pTot) * 100,
-                        pctTierra: hasEntero ? (p.lbsTierra / pEnt) * 100 : 0,
-                        pctChoclo: hasEntero ? (p.lbsChoclo / pEnt) * 100 : 0,
-                        pctOtrosMG: hasEntero ? (p.lbsOtrosMG / pEnt) * 100 : 0
-                    };
-                }).sort((a, b) => {
-                    if (Math.abs(a.pctCombUnificado - b.pctCombUnificado) > 0.01) return a.pctCombUnificado - b.pctCombUnificado;
-                    if (a.hasEntero !== b.hasEntero) return b.hasEntero - a.hasEntero;
-                    return b.pctCaract - a.pctCaract;
-                });
-
-            let topComb = [...rankSabores]
-                .filter(r => r.lbsCombUnificado > 0)
-                .sort((a, b) => b.pctCombUnificado - a.pctCombUnificado)
-                .slice(0, 8);
-
-            createChart('chartCombustibleSeveridad', {
-                type: 'bar',
-                data: {
-                    labels: topComb.length > 0 ? topComb.map(c => c.nombre) : ['Sin incidencia de combustible'],
-                    datasets: [
-                        { 
-                            label: '% Combustible sobre Libras Recibidas', 
-                            data: topComb.map(c => +(c.pctCombUnificado.toFixed(2))), 
-                            backgroundColor: '#4f46e5',
-                            borderRadius: 4
-                        }
-                    ]
-                },
-                options: {
-                    indexAxis: 'y',
-                    responsive: true,
-                    maintainAspectRatio: false,
                     scales: {
-                        x: { 
-                            beginAtZero: true,
-                            title: { display: true, text: '% Libras con Combustible (sobre Libras Recibidas)', font: { weight: 'bold' } } 
-                        }
-                    },
-                    plugins: { 
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                label: (ctx) => {
-                                    if (topComb.length === 0) return '0% (0 lbs)';
-                                    let item = topComb[ctx.dataIndex];
-                                    let pct = item.pctCombUnificado.toFixed(2) + '%';
-                                    let lbs = item.lbsCombUnificado.toLocaleString('en-US', {maximumFractionDigits: 0}) + ' lbs';
-                                    let tot = item.lbsTotal.toLocaleString('en-US', {maximumFractionDigits: 0}) + ' lbs recibidas';
-                                    return `Combustible: ${pct} (${lbs} de ${tot})`;
-                                }
-                            }
-                        }
+                        x: { title: { display: true, text: 'Gramaje (g)' } },
+                        y: { title: { display: true, text: 'Resultado Residual' } }
                     }
                 }
             });
 
-            let trendArr = Object.values(trendMap).sort((a, b) => a.fecha.localeCompare(b.fecha));
-            let trendMode = document.getElementById('trendModeSelect') ? document.getElementById('trendModeSelect').value : 'ALL_DEFECTS';
+            // 5. Logística y Certificación
+            const logisticas = [...new Set(data.map(d => d.logistica))];
+            const certs = [...new Set(data.map(d => d.certificacion))];
 
-            let trendDatasets = [];
-            if (trendMode === 'ONLY_FUEL') {
-                trendDatasets = [
-                    {
-                        label: 'Comb. Fuerte (CF %)',
-                        data: trendArr.map(t => t.lbsEntero > 0 ? +((t.lbsCF / t.lbsEntero) * 100).toFixed(2) : 0),
-                        lbsData: trendArr.map(t => t.lbsCF),
-                        borderColor: '#e11d48',
-                        backgroundColor: 'rgba(225, 29, 72, 0.15)',
-                        borderWidth: 2.5,
-                        tension: 0.3,
-                        fill: true
-                    },
-                    {
-                        label: 'Comb. Leve (CL %)',
-                        data: trendArr.map(t => t.lbsEntero > 0 ? +((t.lbsCL / t.lbsEntero) * 100).toFixed(2) : 0),
-                        lbsData: trendArr.map(t => t.lbsCL),
-                        borderColor: '#4f46e5',
-                        backgroundColor: 'rgba(79, 70, 229, 0.12)',
-                        borderWidth: 2,
-                        tension: 0.3,
-                        fill: true
-                    },
-                    {
-                        label: 'Comb. Muy Leve (CML %)',
-                        data: trendArr.map(t => t.lbsEntero > 0 ? +((t.lbsCML / t.lbsEntero) * 100).toFixed(2) : 0),
-                        lbsData: trendArr.map(t => t.lbsCML),
-                        borderColor: '#818cf8',
-                        backgroundColor: 'transparent',
-                        borderDash: [4, 4],
-                        borderWidth: 2,
-                        tension: 0.3
-                    },
-                    {
-                        label: 'Comb. en Cola (%)',
-                        data: trendArr.map(t => t.lbsTotal > 0 ? +((t.lbsCombCola / t.lbsTotal) * 100).toFixed(2) : 0),
-                        lbsData: trendArr.map(t => t.lbsCombCola),
-                        borderColor: '#9333ea',
-                        backgroundColor: 'transparent',
-                        borderWidth: 2,
-                        tension: 0.3
-                    }
-                ];
-            } else {
-                trendDatasets = [
-                    {
-                        label: 'Sabor Combustible (%)',
-                        data: trendArr.map(t => t.lbsEntero > 0 ? +((t.lbsCombEnt / t.lbsEntero) * 100).toFixed(2) : 0),
-                        lbsData: trendArr.map(t => t.lbsCombEnt),
-                        borderColor: '#4f46e5',
-                        backgroundColor: 'rgba(79, 70, 229, 0.15)',
-                        borderWidth: 3,
-                        pointRadius: 4,
-                        tension: 0.3,
-                        fill: true
-                    },
-                    {
-                        label: 'Sabor a Tierra (%)',
-                        data: trendArr.map(t => t.lbsEntero > 0 ? +((t.lbsTierra / t.lbsEntero) * 100).toFixed(2) : 0),
-                        lbsData: trendArr.map(t => t.lbsTierra),
-                        borderColor: '#f59e0b',
-                        backgroundColor: 'rgba(245, 158, 11, 0.08)',
-                        borderWidth: 2,
-                        tension: 0.3
-                    },
-                    {
-                        label: 'Sabor a Choclo (%)',
-                        data: trendArr.map(t => t.lbsEntero > 0 ? +((t.lbsChoclo / t.lbsEntero) * 100).toFixed(2) : 0),
-                        lbsData: trendArr.map(t => t.lbsChoclo),
-                        borderColor: '#eab308',
-                        backgroundColor: 'transparent',
-                        borderDash: [5, 5],
-                        borderWidth: 2,
-                        tension: 0.3
-                    },
-                    {
-                        label: 'Sabor a Mangle (%)',
-                        data: trendArr.map(t => t.lbsEntero > 0 ? +((t.lbsMangle / t.lbsEntero) * 100).toFixed(2) : 0),
-                        lbsData: trendArr.map(t => t.lbsMangle),
-                        borderColor: '#8b5cf6',
-                        backgroundColor: 'transparent',
-                        borderWidth: 2,
-                        tension: 0.3
-                    },
-                    {
-                        label: 'Gallinaza (%)',
-                        data: trendArr.map(t => t.lbsEntero > 0 ? +((t.lbsGallinaza / t.lbsEntero) * 100).toFixed(2) : 0),
-                        lbsData: trendArr.map(t => t.lbsGallinaza),
-                        borderColor: '#ec4899',
-                        backgroundColor: 'transparent',
-                        borderWidth: 2,
-                        tension: 0.3
-                    }
-                ];
+            const datasetsCert = certs.map((c, idx) => ({
+                label: c,
+                data: logisticas.map(l => {
+                    const sub = data.filter(d => d.logistica === l && d.certificacion === c);
+                    return sub.length ? (sub.reduce((a, b) => a + b.resultado, 0) / sub.length).toFixed(2) : 0;
+                }),
+                backgroundColor: colors[(idx + 1) % colors.length],
+                borderRadius: 4
+            }));
+
+            renderChart('chartLogistica', {
+                type: 'bar',
+                data: { labels: logisticas, datasets: datasetsCert },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function updateTable(data, threshold) {
+            const tbody = document.getElementById('tableBody');
+            const topRows = [...data].sort((a, b) => b.resultado - a.resultado).slice(0, 25);
+
+            if (topRows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="11" class="status-msg">No hay registros para los filtros seleccionados.</td></tr>';
+                return;
             }
 
-            createChart('chartSaboresTrend', {
-                type: 'line',
-                data: {
-                    labels: trendArr.map(t => t.fecha),
-                    datasets: trendDatasets
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    scales: {
-                        x: {
-                            title: { display: true, text: 'Fecha de Llegada a Planta', font: { weight: 'bold' } },
-                            ticks: { maxRotation: 45, minRotation: 0 }
-                        },
-                        y: {
-                            beginAtZero: true,
-                            title: { display: true, text: '% Sobre Libras Recibidas Total', font: { weight: 'bold' } }
-                        }
-                    },
-                    plugins: {
-                        legend: { position: 'bottom' },
-                        tooltip: {
-                            callbacks: {
-                                label: (ctx) => {
-                                    let pct = ctx.raw.toFixed(2) + '%';
-                                    let lbsArr = ctx.dataset.lbsData || [];
-                                    let lbs = (lbsArr[ctx.dataIndex] || 0).toLocaleString('en-US', {maximumFractionDigits: 0}) + ' lbs';
-                                    return `${ctx.dataset.label}: ${pct} (${lbs})`;
-                                },
-                                afterBody: (items) => {
-                                    let idx = items[0].dataIndex;
-                                    let info = trendArr[idx];
-                                    return `\nTotal recibido ese día: ${info.lbsTotal.toLocaleString('en-US',{maximumFractionDigits:0})} lbs\nLotes con combustible: ${info.lotesComb} de ${info.lotesTotal}`;
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-
-            document.getElementById('tbody-ranking-sabores').innerHTML = rankSabores.map((r, i) => {
-                let tieneComb = (r.pctCombEnt > 0 || r.pctCombCola > 0);
-                let rowBg = tieneComb ? 'bg-rose-50/40 hover:bg-rose-50' : 'hover:bg-slate-50';
-                let posBadge = tieneComb ? 'bg-rose-600' : (r.pctCaract >= 90 ? 'bg-emerald-600' : 'bg-amber-500');
-                
-                let estadoBadge = '<span class="badge-green">Óptimo</span>';
-                if (r.pctCF > 0 || r.pctCombEnt >= 5) estadoBadge = '<span class="badge-red"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Crítico Combustible</span>';
-                else if (tieneComb) estadoBadge = '<span class="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-full font-bold text-xs">Alerta Combustible</span>';
-                else if (!r.hasEntero) estadoBadge = '<span class="bg-slate-200 text-slate-700 px-2 py-1 rounded-full font-semibold text-xs">Solo Descabezado</span>';
-                else if (r.pctTierra > 15 || r.pctCaract < 80) estadoBadge = '<span class="badge-yellow">Desviación Sabor</span>';
-
-                return `<tr class="${rowBg}">
-                    <td><span class="${posBadge} text-white rounded-full w-6 h-6 flex items-center justify-center font-bold text-xs">${i+1}</span></td>
-                    <td class="font-bold text-slate-800">${r.nombre}</td>
-                    <td>${r.lotes}</td>
-                    <td class="font-mono text-slate-600">${r.lbsTotal.toLocaleString('en-US',{maximumFractionDigits:0})} lb</td>
-                    <td class="font-bold ${r.lotesComb > 0 ? 'text-rose-600' : 'text-slate-400'}">${r.lotesComb}</td>
-                    <td class="font-bold text-teal-700 bg-teal-50/40">${r.pctFresco !== null ? r.pctFresco.toFixed(1) + '%' : '-'}</td>
-                    <td class="font-bold text-emerald-700 bg-emerald-50/40">${r.hasEntero ? r.pctCaract.toFixed(1) + '%' : 'N/A'}</td>
-                    <td class="font-black ${r.pctCombEnt > 0 ? 'text-indigo-800 bg-indigo-100/70' : 'text-slate-400'}">${r.pctCombEnt.toFixed(2)}%</td>
-                    <td class="${r.pctCML > 0 ? 'text-indigo-700 font-bold' : 'text-slate-400'}">${r.pctCML.toFixed(2)}%</td>
-                    <td class="${r.pctCL > 0 ? 'text-indigo-800 font-bold' : 'text-slate-400'}">${r.pctCL.toFixed(2)}%</td>
-                    <td class="${r.pctCF > 0 ? 'text-rose-700 font-black' : 'text-slate-400'}">${r.pctCF.toFixed(2)}%</td>
-                    <td class="${r.pctCombCola > 0 ? 'text-purple-800 font-bold bg-purple-50' : 'text-slate-400'}">${r.pctCombCola.toFixed(2)}%</td>
-                    <td class="font-medium">${r.pctTierra.toFixed(1)}%</td>
-                    <td class="font-medium">${r.pctChoclo.toFixed(1)}%</td>
-                    <td class="font-medium">${r.pctOtrosMG.toFixed(1)}%</td>
-                    <td>${estadoBadge}</td>
-                </tr>`;
+            tbody.innerHTML = topRows.map(r => {
+                const isHigh = r.resultado > threshold;
+                return `
+                    <tr>
+                        <td>${r.fechaTexto}</td>
+                        <td><strong>${r.lote}</strong></td>
+                        <td>${r.camaronera}</td>
+                        <td>${r.piscina}</td>
+                        <td>${r.placa}</td>
+                        <td>${r.gramaje}</td>
+                        <td>${r.metodo}</td>
+                        <td>${r.turno}</td>
+                        <td>${r.logistica}</td>
+                        <td><strong>${r.resultado.toFixed(2)}</strong></td>
+                        <td><span class="badge ${isHigh ? 'badge-high' : 'badge-ok'}">${isHigh ? 'Sobre Límite' : 'Normal'}</span></td>
+                    </tr>
+                `;
             }).join('');
         }
-
-        function filterCalorTable() {
-            let input = document.getElementById("searchCalor").value.toUpperCase();
-            let trs = document.getElementById("table-calor").getElementsByTagName("tbody")[0].getElementsByTagName("tr");
-            for (let i = 0; i < trs.length; i++) {
-                let tdLote = trs[i].getElementsByTagName("td")[0];
-                let tdFecha = trs[i].getElementsByTagName("td")[1];
-                let tdCam = trs[i].getElementsByTagName("td")[2];
-                let tdPis = trs[i].getElementsByTagName("td")[3];
-                if (tdLote || tdCam || tdPis) {
-                    let txt = (tdLote.textContent || tdLote.innerText) + " " + 
-                              (tdFecha.textContent || tdFecha.innerText) + " " + 
-                              (tdCam.textContent || tdCam.innerText) + " " + 
-                              (tdPis.textContent || tdPis.innerText);
-                    trs[i].style.display = txt.toUpperCase().indexOf(input) > -1 ? "" : "none";
-                }       
-            }
-        }
-        
-        function exportToCSV(tableId = "table-calor", filename = "matriz_organoleptica_y_lotes.csv") {
-            let table = document.getElementById(tableId);
-            if (!table) return;
-            let rows = table.querySelectorAll("tr");
-            let csv = [];
-            for (let i = 0; i < rows.length; i++) {
-                if(rows[i].style.display !== 'none') {
-                    let row = [], cols = rows[i].querySelectorAll("td, th");
-                    for (let j = 0; j < cols.length; j++) 
-                        row.push('"' + cols[j].innerText.replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"');
-                    csv.push(row.join(","));
-                }
-            }
-            let csvFile = new Blob([csv.join("\n")], {type: "text/csv;charset=utf-8;"});
-            let downloadLink = document.createElement("a");
-            downloadLink.download = filename;
-            downloadLink.href = window.URL.createObjectURL(csvFile);
-            downloadLink.style.display = "none";
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-        }
-
-        window.addEventListener('DOMContentLoaded', fetchInitialData);
     </script>
 </body>
 </html>
