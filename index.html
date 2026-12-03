@@ -201,11 +201,24 @@
             align-items: center;
             margin-bottom: 10px;
             gap: 10px;
+            flex-wrap: wrap;
         }
         .chart-header h3 { font-size: 0.98rem; font-weight: 600; color: var(--primary); }
         .chart-hint { font-size: 0.75rem; color: var(--text-muted); }
         .chart-container { position: relative; height: 300px; width: 100%; cursor: pointer; }
         .chart-container.tall { height: 330px; }
+
+        /* Leyenda personalizada para Rangos PPM */
+        .range-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 0.76rem;
+            margin-bottom: 8px;
+            color: var(--text-muted);
+        }
+        .legend-item { display: flex; align-items: center; gap: 5px; font-weight: 600; }
+        .legend-dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
 
         /* Tabla Completa y Paginación */
         .table-card {
@@ -268,6 +281,7 @@
 
         .badge { padding: 3px 8px; border-radius: 12px; font-size: 0.74rem; font-weight: 600; }
         .badge-ok { background: #dcfce7; color: #166534; }
+        .badge-warn { background: #fef3c7; color: #92400e; }
         .badge-high { background: #fee2e2; color: #991b1b; }
         .badge-planta { background: #ede9fe; color: #5b21b6; }
         .badge-finca { background: #e0f2fe; color: #075985; }
@@ -357,14 +371,14 @@
             <div class="kpi-sub" id="kpiCountFinca">0 muestras en periodo</div>
         </div>
         <div class="kpi-card warn">
-            <div class="kpi-title">% Sobre Límite Alerta</div>
-            <div class="kpi-value" id="kpiAlertaPct">0.0%</div>
-            <div class="kpi-sub" id="kpiAlertaCount">0 muestras fuera de rango</div>
+            <div class="kpi-title">Incidencia Rango 70–80 ppm</div>
+            <div class="kpi-value" id="kpiRangoObjetivo">0.0%</div>
+            <div class="kpi-sub" id="kpiRangoObjetivoCount">0 muestras en rango objetivo</div>
         </div>
         <div class="kpi-card">
-            <div class="kpi-title">Tiempo Respuesta Lab (TAT)</div>
-            <div class="kpi-value" id="kpiTat">0 min</div>
-            <div class="kpi-sub">Promedio Creación → Análisis</div>
+            <div class="kpi-title">% Sobre 80 ppm (Fuera Óptimo)</div>
+            <div class="kpi-value" id="kpiAlertaPct">0.0%</div>
+            <div class="kpi-sub" id="kpiAlertaCount">0 muestras > límite</div>
         </div>
     </div>
 
@@ -410,13 +424,19 @@
             </div>
         </div>
 
+        <!-- NUEVA GRÁFICA: DISTRIBUCIÓN PORCENTUAL POR RANGOS DE PPM -->
         <div class="chart-card col-6">
             <div class="chart-header">
-                <h3>Residual Promedio por Tipo de Logística y Certificación</h3>
-                <span class="chart-hint">Clic en barra para filtrar</span>
+                <h3>Incidencia Porcentual de Residuales por Rango (PPM)</h3>
+                <span class="chart-hint">Clic en barra para filtrar por rango</span>
             </div>
-            <div class="chart-container">
-                <canvas id="chartLogistica"></canvas>
+            <div class="range-legend">
+                <span class="legend-item"><span class="legend-dot" style="background:#16a34a;"></span> Óptimo (&lt; 70 ppm)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span> Rango Objetivo (70–80 ppm)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#dc2626;"></span> Fuera de Óptimo (&gt; 80 ppm)</span>
+            </div>
+            <div class="chart-container" style="height: 274px;">
+                <canvas id="chartRangosPPM"></canvas>
             </div>
         </div>
     </div>
@@ -456,7 +476,7 @@
                         <th>Gramaje</th>
                         <th>Método</th>
                         <th>Turno</th>
-                        <th>Logística</th>
+                        <th>Rango PPM</th>
                         <th>Resultado</th>
                         <th>Estado</th>
                     </tr>
@@ -479,12 +499,32 @@
     <script>
         const CSV_FILENAME = 'OMICCMI0001_TblPlantaAnalisisDetalle_639318132920363610.csv';
 
+        // DEFINICIÓN DE RANGOS DE RESIDUAL (PPM)
+        const RANGOS_PPM = [
+            { id: '0-40',   label: '0 - 40',   min: 0,   max: 40,       color: '#16a34a', tipo: 'OPTIMO' },
+            { id: '40-50',  label: '40 - 50',  min: 40,  max: 50,       color: '#16a34a', tipo: 'OPTIMO' },
+            { id: '50-60',  label: '50 - 60',  min: 50,  max: 60,       color: '#16a34a', tipo: 'OPTIMO' },
+            { id: '60-70',  label: '60 - 70',  min: 60,  max: 70,       color: '#16a34a', tipo: 'OPTIMO' },
+            { id: '70-80',  label: '70 - 80',  min: 70,  max: 80.0001,  color: '#f59e0b', tipo: 'OBJETIVO' }, // Incluye 80.0 exacto en 70-80
+            { id: '80-90',  label: '80 - 90',  min: 80.0001, max: 90,   color: '#dc2626', tipo: 'ALTO' },
+            { id: '90-100', label: '90 - 100', min: 90,  max: 100,      color: '#dc2626', tipo: 'ALTO' },
+            { id: '100-120',label: '100 - 120',min: 100, max: 120,      color: '#dc2626', tipo: 'ALTO' },
+            { id: '>120',   label: '> 120',    min: 120, max: Infinity, color: '#991b1b', tipo: 'ALTO' }
+        ];
+
+        function obtenerRangoPPM(valor) {
+            for (const r of RANGOS_PPM) {
+                if (valor >= r.min && valor < r.max) return r;
+            }
+            return RANGOS_PPM[0];
+        }
+
         let rawData = [];
         let charts = {};
 
         // ESTADO CENTRALIZADO DE LA VISTA
         const estadoVista = {
-            procesoSeleccionado: 'ALL', // 'ALL' | 'PLANTA' | 'FINCA' | 'SS'
+            procesoSeleccionado: 'ALL',
             itemSeleccionado: null,
             loteSeleccionado: null,
             filtroGrupo: {
@@ -492,8 +532,7 @@
                 camaronera: null,
                 metodo: null,
                 turno: null,
-                logistica: null,
-                certificacion: null
+                rangoId: null
             },
             busquedaLote: '',
             ordenTabla: 'FECHA_DESC',
@@ -533,7 +572,7 @@
                 renderVista();
             });
 
-            ['chartTimeline', 'chartCamaroneras', 'chartMetodoTurno', 'chartScatter', 'chartLogistica'].forEach(canvasId => {
+            ['chartTimeline', 'chartCamaroneras', 'chartMetodoTurno', 'chartScatter', 'chartRangosPPM'].forEach(canvasId => {
                 document.getElementById(canvasId).addEventListener('dblclick', () => {
                     clearCrossSelection();
                 });
@@ -557,8 +596,7 @@
                 camaronera: null,
                 metodo: null,
                 turno: null,
-                logistica: null,
-                certificacion: null
+                rangoId: null
             };
             estadoVista.paginaActual = 1;
             renderVista();
@@ -629,7 +667,6 @@
             return `${y}-${m}-${d}`;
         }
 
-        // CLASIFICACIÓN SEGÚN TIPO DE COSECHA (CVV, CV/SS = PLANTA | CS = FINCA | SS = SIN SULFITO)
         function clasificarTipoCosecha(codigoRaw) {
             const code = (codigoRaw || '').trim().toUpperCase();
             if (code === 'CVV' || code === 'CV/SS' || code.includes('CV')) {
@@ -649,16 +686,10 @@
                 const resVal = parseFloat(String(row['Resultado'] || '').replace(',', '.'));
                 const gramVal = parseFloat(String(row['Gramaje'] || '0').replace(',', '.'));
                 const fechaAnalisis = parseCustomDate(row['Fecha y hora del análisis']) || parseCustomDate(row['Fecha y hora de creación']);
-                const fechaCreacion = parseCustomDate(row['Fecha y hora de creación']);
-
-                let tatMinutes = null;
-                if (fechaAnalisis && fechaCreacion) {
-                    const diff = Math.abs(fechaAnalisis - fechaCreacion) / 60000;
-                    if (diff < 1440) tatMinutes = diff;
-                }
 
                 const tipoCosecha = (row['Tipo de Cosecha'] || 'Sin especificar').trim();
                 const clasif = clasificarTipoCosecha(tipoCosecha);
+                const rangoObj = isNaN(resVal) ? null : obtenerRangoPPM(resVal);
 
                 return {
                     id: `REG-${index + 1}`,
@@ -670,16 +701,17 @@
                     piscina: (row['Piscina'] || '-').trim(),
                     logistica: (row['Tipo de logística de pesca'] || 'Sin especificar').trim(),
                     turno: (row['TurnoEnum'] || 'Sin especificar').trim(),
-                    certificacion: (row['Certificación'] || 'Sin especificar').trim(),
                     metodo: (row['Método'] || 'Sin especificar').trim(),
                     tipoCosecha: tipoCosecha,
                     categoriaProceso: clasif.categoria,
                     etiquetaProceso: clasif.etiqueta,
+                    rangoId: rangoObj ? rangoObj.id : '',
+                    rangoLabel: rangoObj ? rangoObj.label : '',
+                    rangoTipo: rangoObj ? rangoObj.tipo : '',
                     fechaAnalisis: fechaAnalisis,
                     timestamp: fechaAnalisis ? fechaAnalisis.getTime() : 0,
                     fechaISO: toISODateString(fechaAnalisis),
-                    fechaTexto: (row['Fecha y hora del análisis'] || row['Fecha y hora de creación'] || '').trim(),
-                    tat: tatMinutes
+                    fechaTexto: (row['Fecha y hora del análisis'] || row['Fecha y hora de creación'] || '').trim()
                 };
             }).filter(item => item.resultado !== null);
 
@@ -745,10 +777,7 @@
                     if (fg.metodo && d.metodo !== fg.metodo) return false;
                     if (fg.turno && d.turno !== fg.turno) return false;
                 }
-                if (opciones.ignorarGrupo !== 'logisticaCert') {
-                    if (fg.logistica && d.logistica !== fg.logistica) return false;
-                    if (fg.certificacion && d.certificacion !== fg.certificacion) return false;
-                }
+                if (opciones.ignorarGrupo !== 'rango' && fg.rangoId && d.rangoId !== fg.rangoId) return false;
 
                 return true;
             });
@@ -786,8 +815,8 @@
             if (fg.metodo || fg.turno) {
                 chips.push(`<div class="chip" onclick="quitarFiltro('metodoTurno')">${fg.metodo || ''} ${fg.turno ? '• ' + fg.turno : ''} <span class="close-x">✕</span></div>`);
             }
-            if (fg.logistica || fg.certificacion) {
-                chips.push(`<div class="chip" onclick="quitarFiltro('logisticaCert')">${fg.logistica || ''} ${fg.certificacion ? '• ' + fg.certificacion : ''} <span class="close-x">✕</span></div>`);
+            if (fg.rangoId) {
+                chips.push(`<div class="chip alert-chip" onclick="quitarFiltro('rango')">Rango: ${fg.rangoId} ppm <span class="close-x">✕</span></div>`);
             }
 
             if (chips.length === 0) {
@@ -811,9 +840,8 @@
             } else if (tipo === 'metodoTurno') {
                 estadoVista.filtroGrupo.metodo = null;
                 estadoVista.filtroGrupo.turno = null;
-            } else if (tipo === 'logisticaCert') {
-                estadoVista.filtroGrupo.logistica = null;
-                estadoVista.filtroGrupo.certificacion = null;
+            } else if (tipo === 'rango') {
+                estadoVista.filtroGrupo.rangoId = null;
             }
             estadoVista.paginaActual = 1;
             renderVista();
@@ -825,7 +853,6 @@
             document.getElementById('kpiTotal').textContent = total.toLocaleString();
             document.getElementById('kpiLotes').textContent = `${lotesUnicos} lotes únicos`;
 
-            // KPIs separados Planta vs Camaronera en el rango de fechas/filtros
             const arrPlanta = dataComparativa.filter(d => d.categoriaProceso === 'PLANTA').map(d => d.resultado);
             const arrFinca = dataComparativa.filter(d => d.categoriaProceso === 'FINCA').map(d => d.resultado);
 
@@ -839,19 +866,22 @@
             document.getElementById('kpiCountFinca').textContent = `${arrFinca.length.toLocaleString()} muestras (CS)`;
 
             if (total === 0) {
+                document.getElementById('kpiRangoObjetivo').textContent = '0.0%';
+                document.getElementById('kpiRangoObjetivoCount').textContent = '0 muestras en rango';
                 document.getElementById('kpiAlertaPct').textContent = '0.0%';
                 document.getElementById('kpiAlertaCount').textContent = '0 muestras';
-                document.getElementById('kpiTat').textContent = '0 min';
                 return;
             }
 
+            // Incidencia en Rango Objetivo 70-80 ppm
+            const enRango70_80 = data.filter(d => d.rangoId === '70-80').length;
+            document.getElementById('kpiRangoObjetivo').textContent = `${((enRango70_80 / total) * 100).toFixed(1)}%`;
+            document.getElementById('kpiRangoObjetivoCount').textContent = `${enRango70_80.toLocaleString()} muestras (70–80 ppm)`;
+
+            // Incidencia > Límite (por defecto > 80 ppm)
             const alertas = data.filter(d => d.resultado > threshold).length;
             document.getElementById('kpiAlertaPct').textContent = `${((alertas / total) * 100).toFixed(1)}%`;
-            document.getElementById('kpiAlertaCount').textContent = `${alertas} muestras > ${threshold} ppm`;
-
-            const tats = data.map(d => d.tat).filter(t => t !== null);
-            const avgTat = tats.length ? (tats.reduce((a, b) => a + b, 0) / tats.length) : 0;
-            document.getElementById('kpiTat').textContent = `${avgTat.toFixed(1)} min`;
+            document.getElementById('kpiAlertaCount').textContent = `${alertas.toLocaleString()} muestras > ${threshold} ppm`;
         }
 
         function renderChart(id, config) {
@@ -861,7 +891,7 @@
         }
 
         function updateCharts(datosFiltrados, threshold) {
-            // 1. EVOLUCIÓN TEMPORAL SEPARANDO CAMARONERA (CS) VS VIVO/PLANTA (CVV)
+            // 1. EVOLUCIÓN TEMPORAL
             const datosTimeline = getFilteredDataset({ ignorarGrupo: 'fecha' });
             const datesSet = new Set(datosTimeline.map(d => d.fechaISO).filter(Boolean));
             const sortedDates = [...datesSet].sort();
@@ -871,15 +901,11 @@
                 return sub.length ? (sub.reduce((a, b) => a + b.resultado, 0) / sub.length).toFixed(2) : null;
             });
 
-            const serieFinca = calcSerieDiaria(d => d.categoriaProceso === 'FINCA');
-            const seriePlanta = calcSerieDiaria(d => d.categoriaProceso === 'PLANTA');
-            const limitLine = sortedDates.map(() => threshold);
-
             const datasetsTimeline = [];
             if (estadoVista.procesoSeleccionado === 'ALL' || estadoVista.procesoSeleccionado === 'FINCA') {
                 datasetsTimeline.push({
                     label: 'Tratado en Camaronera (CS)',
-                    data: serieFinca,
+                    data: calcSerieDiaria(d => d.categoriaProceso === 'FINCA'),
                     borderColor: '#0284c7',
                     backgroundColor: 'rgba(2, 132, 199, 0.1)',
                     spanGaps: true,
@@ -890,7 +916,7 @@
             if (estadoVista.procesoSeleccionado === 'ALL' || estadoVista.procesoSeleccionado === 'PLANTA') {
                 datasetsTimeline.push({
                     label: 'Vivo / Tratado en Planta (CVV)',
-                    data: seriePlanta,
+                    data: calcSerieDiaria(d => d.categoriaProceso === 'PLANTA'),
                     borderColor: '#7c3aed',
                     backgroundColor: 'rgba(124, 58, 237, 0.1)',
                     spanGaps: true,
@@ -910,7 +936,7 @@
             }
             datasetsTimeline.push({
                 label: `Límite Alerta (${threshold})`,
-                data: limitLine,
+                data: sortedDates.map(() => threshold),
                 borderColor: '#dc2626',
                 pointRadius: 0,
                 borderDash: [5, 5],
@@ -925,8 +951,7 @@
                     maintainAspectRatio: false,
                     onClick: (_evt, elements) => {
                         if (!elements.length) return;
-                        const idx = elements[0].index;
-                        const fechaClic = sortedDates[idx];
+                        const fechaClic = sortedDates[elements[0].index];
                         estadoVista.filtroGrupo.fecha = (estadoVista.filtroGrupo.fecha === fechaClic) ? null : fechaClic;
                         estadoVista.paginaActual = 1;
                         renderVista();
@@ -1017,7 +1042,7 @@
                 }
             });
 
-            // 4. DISPERSIÓN GRAMAJE VS RESULTADO (COLOR POR PROCESO O RESALTADO DE PUNTO)
+            // 4. DISPERSIÓN GRAMAJE VS RESULTADO
             const scatterPoints = datosFiltrados
                 .filter(d => d.gramaje > 0)
                 .map(d => ({
@@ -1086,40 +1111,67 @@
                 }
             });
 
-            // 5. LOGÍSTICA Y CERTIFICACIÓN
-            const datosLog = getFilteredDataset({ ignorarGrupo: 'logisticaCert' });
-            const logisticas = [...new Set(datosLog.map(d => d.logistica))];
-            const certs = [...new Set(datosLog.map(d => d.certificacion))];
+            // 5. NUEVA GRÁFICA: DISTRIBUCIÓN PORCENTUAL POR RANGOS DE PPM
+            const datosRango = getFilteredDataset({ ignorarGrupo: 'rango' });
+            const totalMuestrasRango = datosRango.length;
 
-            const datasetsCert = certs.map((c, idx) => ({
-                label: c,
-                data: logisticas.map(l => {
-                    const sub = datosLog.filter(d => d.logistica === l && d.certificacion === c);
-                    return sub.length ? (sub.reduce((a, b) => a + b.resultado, 0) / sub.length).toFixed(2) : 0;
-                }),
-                backgroundColor: logisticas.map(l => {
-                    const selL = estadoVista.filtroGrupo.logistica;
-                    const selC = estadoVista.filtroGrupo.certificacion;
-                    if (!selL && !selC) return baseColors[(idx + 1) % baseColors.length];
-                    return (selL === l && selC === c) ? '#dc2626' : '#cbd5e1';
-                }),
-                borderRadius: 4
-            }));
+            const conteosPorRango = RANGOS_PPM.map(r => {
+                const count = datosRango.filter(d => d.rangoId === r.id).length;
+                const pct = totalMuestrasRango > 0 ? (count / totalMuestrasRango) * 100 : 0;
+                return { ...r, count, pct };
+            });
 
-            renderChart('chartLogistica', {
+            const rangoBarColors = conteosPorRango.map(r => {
+                if (!estadoVista.filtroGrupo.rangoId) return r.color;
+                return r.id === estadoVista.filtroGrupo.rangoId ? r.color : '#cbd5e1';
+            });
+
+            const rangoBorderColors = conteosPorRango.map(r => {
+                if (r.id === '70-80') return '#b45309'; // Borde destacado para el rango 70-80 ppm
+                return r.id === estadoVista.filtroGrupo.rangoId ? '#0f172a' : 'transparent';
+            });
+
+            renderChart('chartRangosPPM', {
                 type: 'bar',
-                data: { labels: logisticas, datasets: datasetsCert },
+                data: {
+                    labels: conteosPorRango.map(r => r.label),
+                    datasets: [{
+                        label: '% de Incidencia',
+                        data: conteosPorRango.map(r => Number(r.pct.toFixed(2))),
+                        backgroundColor: rangoBarColors,
+                        borderColor: rangoBorderColors,
+                        borderWidth: 2,
+                        borderRadius: 5
+                    }]
+                },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    const item = conteosPorRango[ctx.dataIndex];
+                                    return ` ${item.pct.toFixed(1)}% (${item.count.toLocaleString()} muestras)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Rango de Residual (ppm)' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: '% de Muestras' },
+                            ticks: { callback: (val) => `${val}%` }
+                        }
+                    },
                     onClick: (_evt, elements) => {
                         if (!elements.length) return;
-                        const el = elements[0];
-                        const lClic = logisticas[el.index];
-                        const cClic = certs[el.datasetIndex];
-                        const yaActivo = (estadoVista.filtroGrupo.logistica === lClic && estadoVista.filtroGrupo.certificacion === cClic);
-                        estadoVista.filtroGrupo.logistica = yaActivo ? null : lClic;
-                        estadoVista.filtroGrupo.certificacion = yaActivo ? null : cClic;
+                        const rangoClic = conteosPorRango[elements[0].index].id;
+                        estadoVista.filtroGrupo.rangoId = (estadoVista.filtroGrupo.rangoId === rangoClic) ? null : rangoClic;
                         estadoVista.paginaActual = 1;
                         renderVista();
                     }
@@ -1127,7 +1179,7 @@
             });
         }
 
-        // TABLA COMPLETA CON COLUMNA DE ORIGEN DE TRATAMIENTO
+        // TABLA COMPLETA CON COLUMNA DE RANGO PPM
         function updateTable(data, threshold) {
             const tbody = document.getElementById('tableBody');
 
@@ -1165,12 +1217,21 @@
             }
 
             tbody.innerHTML = paginaFilas.map(r => {
-                const isHigh = r.resultado > threshold;
                 const isSelectedRow = r.id === estadoVista.itemSeleccionado;
 
                 let procBadgeClass = 'badge-ss';
                 if (r.categoriaProceso === 'PLANTA') procBadgeClass = 'badge-planta';
                 if (r.categoriaProceso === 'FINCA') procBadgeClass = 'badge-finca';
+
+                let estadoBadgeClass = 'badge-ok';
+                let estadoTexto = 'Óptimo';
+                if (r.rangoTipo === 'OBJETIVO') {
+                    estadoBadgeClass = 'badge-warn';
+                    estadoTexto = 'Objetivo (70-80)';
+                } else if (r.resultado > threshold || r.rangoTipo === 'ALTO') {
+                    estadoBadgeClass = 'badge-high';
+                    estadoTexto = 'Fuera Óptimo';
+                }
 
                 return `
                     <tr class="${isSelectedRow ? 'row-highlighted' : ''}">
@@ -1184,9 +1245,9 @@
                         <td>${r.gramaje}</td>
                         <td>${r.metodo}</td>
                         <td>${r.turno}</td>
-                        <td>${r.logistica}</td>
+                        <td>${r.rangoLabel} ppm</td>
                         <td><strong>${r.resultado.toFixed(2)}</strong></td>
-                        <td><span class="badge ${isHigh ? 'badge-high' : 'badge-ok'}">${isHigh ? 'Sobre Límite' : 'Normal'}</span></td>
+                        <td><span class="badge ${estadoBadgeClass}">${estadoTexto}</span></td>
                     </tr>
                 `;
             }).join('');
